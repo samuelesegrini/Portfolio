@@ -5091,7 +5091,11 @@ function mostraBlocco(modo, msg) {
   $('lockPunti').classList.toggle('hidden', !onb);
   $('lock').classList.toggle('onb', onb);
   fill($('lockPunti'), onb ? [0, 1, 2, 3].map(i => el('span', { class: i <= passo ? 'attivo' : '' })) : []);
-  if (window.Icone) $('lockIcona').innerHTML = Icone.strumento(modo === 'offerta' ? 'finger' : modo === 'aspetto' ? 'moon' : 'lock', 56);
+  // 10/12/2026: nella schermata di accesso c'è l'icona dell'app; nei passi del primo avvio l'icona del passo
+  const conIcona = passo === undefined;
+  $('lockIcona').classList.toggle('lock-icona--app', conIcona);
+  if (conIcona) $('lockIcona').innerHTML = '<img src="icons/icona.svg" width="96" height="96" alt="">';
+  else if (window.Icone) $('lockIcona').innerHTML = Icone.strumento(modo === 'offerta' ? 'finger' : modo === 'aspetto' ? 'moon' : 'lock', 56);
   $('lockTema').classList.toggle('hidden', modo !== 'aspetto');
   $('pwdForza').classList.toggle('hidden', modo !== 'crea');
   if (modo === 'aspetto') aggiornaTemiOnb();
