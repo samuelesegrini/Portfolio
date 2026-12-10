@@ -4,7 +4,8 @@ mod archivio;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-  let b = tauri::Builder::default();
+  // 10/12/2026: scorciatoie dell'icona (finanze://spesa…): l'indirizzo arriva alla pagina con getCurrent/onOpenUrl
+  let b = tauri::Builder::default().plugin(tauri_plugin_deep_link::init());
   #[cfg(target_os = "android")]
   let b = b.plugin(tauri_plugin_biometric::init());
   b.manage(archivio::Archivio::default())

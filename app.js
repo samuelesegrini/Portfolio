@@ -474,6 +474,38 @@ function start() {
   refreshAll(false);
   flushQueue();
   fileCondiviso();
+  scorciatoiaIcona();
+}
+
+/* ---- Scorciatoie dell'icona (10/12/2026) ----
+   Tenendo premuta l'icona: "Nuova spesa", "Nuova entrata", "Movimenti".
+   Sito installato: il manifest apre ./?azione=…  App Android: l'icona apre finanze://… (plugin deep-link).
+   L'azione aspetta lo sblocco: se l'app è bloccata parte subito dopo l'accesso. */
+let azioneIcona = null;
+const leggiAzione = u => { const m = /(?:[?&]azione=|^finanze:\/\/)(spesa|entrata|movimenti)\b/.exec(u || ''); return m ? m[1] : null; };
+function eseguiAzioneIcona() {
+  const a = azioneIcona;
+  if (!a || !accessoOk || !avviato) return;
+  azioneIcona = null;
+  if (a === 'movimenti') { go('mov'); return; }
+  nuovoRapido(); S.rap.sign = a === 'entrata' ? 1 : -1; renderRapido();
+}
+function scorciatoiaIcona() {
+  if (scorciatoiaIcona.fatto) { eseguiAzioneIcona(); return; }
+  scorciatoiaIcona.fatto = true;
+  const a = leggiAzione(location.search);
+  if (a) { azioneIcona = a; history.replaceState(null, '', location.pathname); }
+  const dl = NELL_APP && window.__TAURI__.deepLink;
+  if (dl) {
+    const ricevi = urls => { const x = (urls || []).map(leggiAzione).filter(Boolean)[0]; if (x) { azioneIcona = x; eseguiAzioneIcona(); } };
+    Promise.resolve(dl.getCurrent && dl.getCurrent()).then(urls => { // dopo un nuovo blocco la pagina si ricarica: non ripeto l'azione già fatta
+      const k = (urls || []).join(' ');
+      if (!k || sessionStorage.getItem('fin_azioneFatta') === k) return;
+      sessionStorage.setItem('fin_azioneFatta', k); ricevi(urls);
+    }).catch(() => {});
+    if (dl.onOpenUrl) dl.onOpenUrl(ricevi).catch(() => {}); // app già aperta in sottofondo
+  }
+  eseguiAzioneIcona();
 }
 
 /* ---- File ricevuto con "Condividi → Finanze" (08/12/2026) ----
@@ -5747,7 +5779,7 @@ function sblocca() {
   document.body.classList.remove('bloccata');
   $('lock').classList.add('hidden');
   $('lockPwd').value = ''; $('lockPwd2').value = ''; azzeraCampi('lockUser', 'lockPwd', 'lockPwd2');
-  if (!avviato) { avviato = true; start(); } else flushQueue();
+  if (!avviato) { avviato = true; start(); } else { flushQueue(); eseguiAzioneIcona(); }
   renderAccesso();
 }
 function blocca() {

@@ -26,6 +26,7 @@ argon2 = "0.5"
 base64 = "0.22"
 rand = "0.8"
 zeroize = "1"
+tauri-plugin-deep-link = "2"
 
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-biometric = "2.5"

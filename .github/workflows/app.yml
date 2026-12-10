@@ -34,6 +34,7 @@ jobs:
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME" # NDK già installato sui runner di GitHub
           npx tauri android init --ci
+          node scripts/android-scorciatoie.mjs # scorciatoie dell'icona (Nuova spesa, Nuova entrata, Movimenti)
           npx tauri android build --debug --apk --target aarch64
       - uses: actions/upload-artifact@v7
         with:
