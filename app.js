@@ -20,7 +20,7 @@ const escHtml = v => String(v === null || v === undefined ? '' : v).replace(/[&<
 // link che arrivano dallo script: solo pagine https di Google Drive (mai javascript: o altri siti)
 const linkDrive = u => { try { const x = new URL(u); return x.protocol === 'https:' && /(^|\.)google\.com$/.test(x.hostname) ? x.href : null; } catch (e) { return null; } };
 // file da importare: oltre questa misura non è un estratto conto (e leggerlo bloccherebbe il telefono)
-const IMPORT_MAX = 20 * 1024 * 1024;
+const IMPORT_MAX = 100 * 1024 * 1024;
 function salvaArchivio(subito) {
   if (!window.archivioAperto) return Promise.resolve(); // prima della password l'archivio non esiste ancora
   clearTimeout(salvaTimer);
@@ -3086,7 +3086,7 @@ async function caricaFileImport(f) {
   const msg = $('impMsg');
   msg.textContent = 'Lettura del file…';
   try {
-    if (f.size > IMPORT_MAX) throw new Error('il file è troppo grande (più di 20 MB): non sembra un estratto conto');
+    if (f.size > IMPORT_MAX) throw new Error('il file è troppo grande (più di 100 MB): non sembra un estratto conto');
     await loadXLSX();
     const parsed = parseMovimenti(await f.arrayBuffer());
     msg.textContent = 'Trovati ' + parsed.rows.length + ' movimenti: controllo conto, doppioni e categorie…';

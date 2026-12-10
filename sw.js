@@ -30,7 +30,7 @@ self.addEventListener('fetch', e => {
         const fd = await req.formData();
         const file = fd.get('file');
         // 10/12/2026 (sicurezza): solo file di dimensione ragionevole (un estratto conto pesa pochi MB)
-        if (file && file.size && file.size <= 20 * 1024 * 1024) {
+        if (file && file.size && file.size <= 100 * 1024 * 1024) {
           await (await caches.open(CONDIVISI)).put('condiviso', new Response(file, {
             headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-Nome': encodeURIComponent(file.name || 'estratto-conto.xlsx') } }));
         }
