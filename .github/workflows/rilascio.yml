@@ -29,28 +29,13 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
-      # 10/12/2026 (sicurezza): se nei Secrets c'è la chiave di firma, APK di release (non ispezionabile e
-      # aggiornabile senza disinstallare); altrimenti, come prima, APK di debug
       - name: APK
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npx tauri android init --ci
+          npx tauri android build --debug --apk --target aarch64 --target armv7
           mkdir -p uscita
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            export ANDROID_KEY_FILE="$RUNNER_TEMP/finanze.jks"
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEY_FILE"
-            node scripts/firma-android.mjs
-            npx tauri android build --apk --target aarch64 --target armv7
-            cp "$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)" uscita/Finanze-Android.apk
-          else
-            echo "::warning::Chiave di firma assente nei Secrets: pubblico un APK di debug"
-            npx tauri android build --debug --apk --target aarch64 --target armv7
-            cp "$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -1)" uscita/Finanze-Android.apk
-          fi
+          cp "$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -1)" uscita/Finanze-Android.apk
       - uses: actions/upload-artifact@v7
         with:
           name: android
@@ -114,9 +99,6 @@ jobs:
         with:
           path: file
           merge-multiple: true
-      # 10/12/2026 (sicurezza): impronte SHA-256 per controllare che il file scaricato sia quello originale
-      - name: Impronte dei file
-        run: cd file && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Pubblica la Release
         env:
           GH_TOKEN: ${{ github.token }}
