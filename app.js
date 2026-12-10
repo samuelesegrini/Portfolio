@@ -7,7 +7,7 @@ const MESI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ot
 const MESI_LUNGHI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 // 09/12/2026: nell'app Tauri i dati non stanno in localStorage ma nell'archivio cifrato, aperto da archivio.js
 // prima di questo file; qui restano in memoria e ogni modifica viene risalvata (cifrata) poco dopo.
-// Solo il tema resta in localStorage: serve prima dello sblocco per non avere il lampo di colore.
+// Solo tema e palette restano in localStorage: servono prima dello sblocco per non avere il lampo di colore.
 const NELL_APP = !!window.__TAURI__;
 const invoke = NELL_APP ? window.__TAURI__.core.invoke : null;
 const memoria = window.archivioDati || {};
@@ -20,7 +20,7 @@ function salvaArchivio(subito) {
   salvaTimer = setTimeout(salva, 300);
   return Promise.resolve();
 }
-const inArchivio = k => NELL_APP && k !== 'theme';
+const inArchivio = k => NELL_APP && k !== 'theme' && k !== 'palette';
 const store = {
   get(k, def) {
     if (inArchivio(k)) { try { return memoria[k] === undefined ? def : JSON.parse(memoria[k]); } catch (e) { return def; } }
@@ -1851,6 +1851,7 @@ async function renderProfilo() {
     sezione('Aspetto'),
     el('div', { class: 'segmenti segmenti--viola' }, [['auto', 'Automatico'], ['light', 'Chiaro'], ['dark', 'Scuro']].map(([v, t]) =>
       el('button', { type: 'button', 'aria-pressed': tema === v ? 'true' : 'false', onclick: () => { applyTheme(v, true); renderProfilo(); } }, t))),
+    tabellaPalette(),
     sezione('Backup'),
     gruppo([rigaProfilo('cloud', 'Backup automatico', bkSotto, null, null),
       el('div', { class: 'fila', style: 'padding:0 0 12px' },
@@ -5493,6 +5494,41 @@ function renderCerca() {
 }
 
 /* ======================= Tema & avvio ======================= */
+/* 10/12/2026: palette di colori (Profilo › Aspetto). I valori stanno in ds/palette.css; qui solo nome e
+   campioni per la tabella (fondo, tessera, colore principale) nel tema scuro e nel chiaro. */
+const PALETTE = {
+  'scuro-caldo': { nome: 'Scuro caldo', scuro: ['#262522', '#312F2C', '#7FBA4E'], chiaro: ['#F7F5F0', '#FFFFFF', '#5E9E34'] },
+  ardesia: { nome: 'Ardesia', scuro: ['#1E2329', '#283039', '#5AA6E8'], chiaro: ['#F3F5F8', '#FFFFFF', '#3586D1'] },
+  bosco: { nome: 'Bosco', scuro: ['#1F2520', '#29302A', '#26A88A'], chiaro: ['#F3F6F1', '#FFFFFF', '#1A937A'] },
+  prugna: { nome: 'Prugna', scuro: ['#25212B', '#302B37', '#A78BFA'], chiaro: ['#F6F4F8', '#FFFFFF', '#8463EA'] },
+  terracotta: { nome: 'Terracotta', scuro: ['#262522', '#312F2C', '#E8833A'], chiaro: ['#F7F5F0', '#FFFFFF', '#DE6C1E'] },
+  mezzanotte: { nome: 'Mezzanotte', scuro: ['#121212', '#1E1E1E', '#7FBA4E'], chiaro: ['#F7F5F0', '#FFFFFF', '#5E9E34'] }
+};
+function applyPalette(p, salva) {
+  if (!PALETTE[p]) p = 'scuro-caldo';
+  if (salva) store.set('palette', p);
+  if (salva && document.startViewTransition && !document.hidden && !applyPalette.dentro) { // stessa dissolvenza del tema
+    const r = document.documentElement; r.dataset.vt = 'tema';
+    const vt = document.startViewTransition(() => { applyPalette.dentro = true; try { applyPalette(p, false); } finally { applyPalette.dentro = false; } });
+    vt.finished.finally(() => { delete r.dataset.vt; });
+    return;
+  }
+  if (p === 'scuro-caldo') delete document.documentElement.dataset.palette; else document.documentElement.dataset.palette = p;
+  coloreBarra();
+  if (salva) applyTheme(store.get('theme', 'auto'), false); // ridisegna i grafici, che leggono i colori al momento
+}
+// colore della barra del browser/telefono: il fondo della palette e del tema in uso
+function coloreBarra() { $('themeColor').setAttribute('content', css('--fondo') || (temaEffettivo() === 'dark' ? '#262522' : '#F7F5F0')); }
+function tabellaPalette() {
+  const scelta = store.get('palette', 'scuro-caldo'), lato = temaEffettivo() === 'dark' ? 'scuro' : 'chiaro';
+  return el('div', { class: 'palette-griglia', role: 'group', 'aria-label': 'Colori dell\'app' }, Object.entries(PALETTE).map(([k, v]) => {
+    const [f, t, a] = v[lato];
+    return el('button', { type: 'button', class: 'palette-scelta', 'aria-pressed': scelta === k ? 'true' : 'false', onclick: () => { applyPalette(k, true); renderProfilo(); } },
+      el('span', { class: 'palette-campione', style: 'background:' + f, 'aria-hidden': 'true' },
+        el('span', { style: 'background:' + t }), el('span', { style: 'background:' + a })),
+      el('span', { class: 'palette-nome' }, v.nome));
+  }));
+}
 /* Tema: automatico, chiaro o scuro (Impostazioni) */
 const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
 function temaEffettivo() { const t = store.get('theme', 'auto'); return t === 'auto' ? (mqDark.matches ? 'dark' : 'light') : t; }
@@ -5507,7 +5543,7 @@ function applyTheme(t, salva) {
   }
   if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
   else document.documentElement.removeAttribute('data-theme');
-  $('themeColor').setAttribute('content', temaEffettivo() === 'dark' ? '#141416' : '#f2f1ec');
+  coloreBarra();
   document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === t));
   if (S.view.indexOf('an-') === 0) renderAn();
   if (S.view === 'st3') renderRend();
@@ -5516,6 +5552,7 @@ function applyTheme(t, salva) {
 }
 document.querySelectorAll('#themeSeg button').forEach(b => b.onclick = () => applyTheme(b.dataset.v, true));
 mqDark.addEventListener('change', () => { if (store.get('theme', 'auto') === 'auto') applyTheme('auto', false); });
+applyPalette(store.get('palette', 'scuro-caldo'), false);
 applyTheme(store.get('theme', 'auto'), false);
 setDate(0);
 setSign(-1, false);

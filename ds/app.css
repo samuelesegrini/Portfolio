@@ -549,3 +549,13 @@ body:has(#setup:not(.hidden)) .prova-barra,body:has(#lock:not(.hidden)) .prova-b
   .foglio-testa__titolo{flex:1;margin:0;font-size:24px;font-weight:900;letter-spacing:-.02em}
   .view.foglio[data-foglio="popup"]:not(:has(>.pagina)){padding:32px 40px 36px}
 }
+
+/* 10/12/2026: tabella delle palette in Profilo › Aspetto */
+.palette-griglia{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.palette-scelta{display:grid;gap:8px;justify-items:center;padding:10px 8px 12px;border:2px solid transparent;border-radius:16px;background:var(--tessera);box-shadow:0 4px 0 var(--bordo);color:var(--testo);font:inherit;cursor:pointer}
+.palette-scelta[aria-pressed="true"]{border-color:var(--verde)}
+.palette-campione{width:100%;height:52px;border-radius:12px;display:flex;align-items:flex-end;gap:6px;padding:8px;box-shadow:inset 0 0 0 1px rgba(127,127,127,.25)}
+.palette-campione>span{display:block;border-radius:6px}
+.palette-campione>span:first-child{flex:1;height:26px}
+.palette-campione>span:last-child{width:22px;height:22px;border-radius:50%}
+.palette-nome{font-size:13px;font-weight:800}
