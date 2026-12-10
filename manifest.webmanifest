@@ -31,8 +31,31 @@
   ],
   "shortcuts": [
     {
-      "name": "Nuova operazione",
-      "url": "./",
+      "name": "Nuova spesa",
+      "short_name": "Spesa",
+      "url": "./?azione=spesa",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Nuova entrata",
+      "short_name": "Entrata",
+      "url": "./?azione=entrata",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Movimenti",
+      "short_name": "Movimenti",
+      "url": "./?azione=movimenti",
       "icons": [
         {
           "src": "icons/icon-192.png",

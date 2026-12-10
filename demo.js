@@ -84,6 +84,9 @@
       if ((n + j) % 3 === 0 && !(i === 'IT0003128367' && n > 3)) tr.push([d, i, 1, j === 3 ? 45 : j === 2 ? 3 : 6, pr, 1.5]);
     });
   }
+  // 10/12/2026: due vendite, per vedere realizzato, zainetto e tasse: una in perdita (ETF obbligazionario) e una in guadagno (Enel)
+  [['LU0290358497', 10, 3], ['IT0003128367', 16, 60]].forEach(([i, n, q]) => { const [d, pr] = storico[i][n]; tr.push([d, i, -1, q, pr, 1.5]); });
+  tr.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : b[2] - a[2]);
   Object.keys(titoli).forEach((i, j) => { const ult = storico[i][storico[i].length - 1][1]; titoli[i].prezzoLive = j === 3 ? null : +(ult * 1.004).toFixed(2); });
   const qta = {}; tr.forEach(t => { qta[t[1]] = (qta[t[1]] || 0) + t[2] * t[3]; });
 
