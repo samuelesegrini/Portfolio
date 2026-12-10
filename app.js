@@ -120,6 +120,7 @@ function barraSpan(pct) {
 function animaDopo(node) {
   const vista = node.closest && node.closest('.view');
   if (!vista || vista.classList.contains('hidden')) return;
+  etichettaChiudi(vista);
   node.querySelectorAll('[data-conta]').forEach(n => {
     const c = n._conta; if (!c) return;
     const prima = numeriVisti[n.dataset.conta]; numeriVisti[n.dataset.conta] = c.valore;
@@ -147,6 +148,11 @@ function animaDopo(node) {
     if (g.style.animationDelay) g.querySelectorAll('*').forEach(x => { x.style.animationDelay = g.style.animationDelay; });
     g.querySelectorAll('polyline[fill="none"]:not([stroke-dasharray])').forEach(p => { p.setAttribute('pathLength', '1'); p.classList.add('disegna'); });
   });
+}
+// nel primo popup il tasto in alto a sinistra chiude (la X la disegna ds/moto.css): lo dico anche a chi usa il lettore di schermo
+function etichettaChiudi(vista) {
+  const b = vista.querySelector('.intestazione>.tasto-tondo:first-child, .foglio-testa>.tasto-tondo:first-child');
+  if (b && b.getAttribute('aria-label') === (vista.dataset.primo ? 'Indietro' : 'Chiudi')) b.setAttribute('aria-label', vista.dataset.primo ? 'Chiudi' : 'Indietro');
 }
 // entrando in una vista se ne dimentica la visita precedente: barre e grafici si animano di nuovo
 function nuovaVisita(sezione) { const p = 'v-' + sezione + ':'; entrateViste.forEach((_, k) => { if (k.indexOf(p) === 0) entrateViste.delete(k); }); }
@@ -584,6 +590,8 @@ function go(v, tornando) {
   ['home', 'analisi', 'mov', 'rapido', 'profilo', 'det', 'chiusura', 'chiusa', 'carte', 'conto', 'fin', 'fin-nuovo', 'fin-est', 'mese', 'ins', 'and', 'cmp', 'imp', 'cat', 'cc', 'gc', 'sd', 'cerca', 'an', 'st1', 'st2', 'st3', 'pat'].forEach(k => {
     const sez = $('v-' + k); sez.classList.toggle('hidden', k !== sezione && k !== sezSotto);
     sez.classList.toggle('foglio', !!foglio && k === sezione); if (foglio && k === sezione) sez.dataset.foglio = foglio;
+    // 10/12/2026: il primo popup aperto dalla pagina si chiude con la X; dentro il popup le pagine successive hanno la freccia
+    if (foglio && k === sezione && !(S.da[v] && foglioDi(S.da[v]))) sez.dataset.primo = '1'; else delete sez.dataset.primo;
     if (k === sezione && foglio) { sez.setAttribute('role', 'dialog'); sez.setAttribute('aria-modal', 'true'); } else { sez.removeAttribute('role'); sez.removeAttribute('aria-modal'); }
     if (k === sezione && foglio && DA_PROFILO.indexOf(v) >= 0 && !sez.querySelector('.intestazione')) testaFoglio(sez, v);
   });
@@ -627,6 +635,7 @@ function go(v, tornando) {
   if (v === 'cerca') { loadCerca(false); setTimeout(() => { const q = $('cerQ'); if (q && matchMedia('(min-width:900px)').matches) q.focus(); }, 50); }
   else if (['ins', 'mov', 'rapido', 'profilo', 'det', 'chiusura', 'chiusa', 'carte', 'conto'].indexOf(v) < 0 && sezione.indexOf('fin') !== 0) renderStatsViews();
   window.scrollTo(0, 0);
+  etichettaChiudi(sezNuova);
 }
 
 

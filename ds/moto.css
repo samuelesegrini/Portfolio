@@ -63,6 +63,13 @@
 }
 @keyframes popup-esce{to{opacity:0;transform:translate(-50%,-50%) scale(.96)}}
 @keyframes pannello-esce{to{opacity:0;transform:translateX(16px)}}
+/* il primo popup (o pannello) aperto dalla pagina si chiude con la X invece della freccia indietro */
+@media (min-width:1024px){
+  .view.foglio[data-primo] :is(.intestazione,.foglio-testa)>.tasto-tondo:first-child svg{display:none}
+  .view.foglio[data-primo] :is(.intestazione,.foglio-testa)>.tasto-tondo:first-child::before{content:"";width:18px;height:18px;background:currentColor;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center/contain no-repeat}
+}
 /* 14. cambio tema: dissolvenza incrociata (View Transitions; dove mancano il cambio resta secco) */
 :root[data-vt="tema"]::view-transition-old(root),:root[data-vt="tema"]::view-transition-new(root){animation-duration:200ms;animation-timing-function:ease}
 @keyframes appare{from{opacity:0}}
