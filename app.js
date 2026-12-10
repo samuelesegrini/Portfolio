@@ -1854,6 +1854,7 @@ async function renderProfilo() {
     el('div', { class: 'segmenti segmenti--viola' }, [['auto', 'Automatico'], ['light', 'Chiaro'], ['dark', 'Scuro']].map(([v, t]) =>
       el('button', { type: 'button', 'aria-pressed': tema === v ? 'true' : 'false', onclick: () => { applyTheme(v, true); renderProfilo(); } }, t))),
     tabellaPalette(),
+    ...sezioneBanche(sezione, gruppo),
     sezione('Backup'),
     gruppo([rigaProfilo('cloud', 'Backup automatico', bkSotto, null, null),
       el('div', { class: 'fila', style: 'padding:0 0 12px' },
@@ -1863,6 +1864,7 @@ async function renderProfilo() {
     gruppo([rigaProfilo('foglio', 'Script e chiave', cfg ? cfg.url.replace(/^https?:\/\//, '').replace(/\/macros\/s\/[^/]+\//, '/…/') + ' · chiave salvata' : 'Non collegato', () => showSetup(true))]),
     el('div', { class: 'mov-nota', style: 'font-weight:600' }, 'Finanze · i dati restano sul tuo foglio Google')]);
   if (!S.prof.backup) caricaBackupProfilo();
+  if (!S.banca && !inProva()) caricaBanca();
 }
 async function caricaBackupProfilo() {
   try { S.prof.backup = await api('backupInfo'); }
@@ -3080,16 +3082,7 @@ async function caricaFileImport(f) {
     const parsed = parseMovimenti(await f.arrayBuffer());
     msg.textContent = 'Trovati ' + parsed.rows.length + ' movimenti: controllo conto, doppioni e categorie…';
     const pv = await api('importPreview', { iban: parsed.iban, righe: parsed.rows });
-    S.imp = {
-      file: f.name, iban: parsed.iban, conto: pv.conto, filter: 'all',
-      rows: parsed.rows.map((r, i) => {
-        const p = pv.righe[i] || {};
-        const nuovo = p.stato === 'nuovo';
-        return Object.assign({}, r, p, { desc: r.descrizione || r.nome, sel: nuovo, fonte: p.fonte || null });
-      }).sort((a, b) => b.data.localeCompare(a.data))
-    };
-    impCategorieSicure(S.imp);
-    saveImpDraft();
+    apriAnteprima({ file: f.name, iban: parsed.iban }, parsed.rows, pv);
     msg.textContent = 'Il file viene letto sul tuo dispositivo: al foglio arrivano solo i movimenti che confermi.';
     renderImport();
     return true;
@@ -3100,6 +3093,124 @@ async function caricaFileImport(f) {
   }
 }
 function saveImpDraft() { store.set('impDraft', S.imp); }
+/** Anteprima dell'import: righe lette (file o banca) + risposta di importPreview. */
+function apriAnteprima(base, righe, pv) {
+  S.imp = Object.assign(base, {
+    conto: pv.conto, filter: 'all',
+    rows: righe.map((r, i) => {
+      const p = pv.righe[i] || {};
+      const nuovo = p.stato === 'nuovo';
+      return Object.assign({}, r, p, { desc: r.descrizione || r.nome, sel: nuovo, fonte: p.fonte || null });
+    }).sort((a, b) => b.data.localeCompare(a.data))
+  });
+  impCategorieSicure(S.imp);
+  saveImpDraft();
+}
+
+/* ---- Movimenti letti dalle banche (10/12/2026) ----
+   Code.gs legge Hype, Fineco, Trade Republic… con Enable Banking (open banking, solo lettura) e li tiene in IM03.
+   Qui si confermano con la stessa anteprima dell'import da file: categorie, doppioni, regole. */
+S.banca = store.get('banca', null);
+async function caricaBanca() {
+  try { S.banca = await api('bancaStato'); store.set('banca', S.banca); }
+  catch (e) { S.banca = Object.assign({}, S.banca || {}, { errore: e instanceof NetError ? 'Sei offline' : /sconosciuta/i.test(e.message) ? 'Aggiorna Code.gs per collegare le banche' : 'Errore: ' + e.message }); }
+  if (S.view === 'imp' && !(S.imp && S.imp.rows && S.imp.rows.length)) renderImpBanca();
+  if (S.view === 'profilo') renderProfilo();
+}
+function renderImpBanca() {
+  const box = $('impBanca'); if (!box) return;
+  const b = S.banca, coda = b && b.daRivedere || [];
+  if (!coda.length) { fill(box, []); box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  fill(box, [el('div', { class: 'sezione', style: 'margin-top:0' }, 'Dalle banche'),
+    el('section', { class: 'tessera tessera--stretta' }, ...coda.map(x =>
+      rigaProfilo('imp', x.conto, x.n === 1 ? '1 movimento da confermare' : x.n + ' movimenti da confermare', () => caricaDaBanca(x.conto))))]);
+}
+async function caricaDaBanca(conto) {
+  const msg = $('impMsg');
+  msg.textContent = 'Leggo i movimenti di ' + conto + '…';
+  try {
+    const j = await api('bancaDaRivedere', { conto });
+    if (!j.righe.length) { msg.textContent = 'Nessun movimento da confermare per ' + conto + '.'; caricaBanca(); return; }
+    const pv = await api('importPreview', { banca: true, conto, righe: j.righe });
+    apriAnteprima({ file: 'Banca: ' + conto, banca: true }, j.righe, pv);
+    msg.textContent = 'Al foglio arrivano solo i movimenti che confermi.';
+    renderImport();
+  } catch (e) { msg.textContent = (e instanceof NetError ? 'Sei offline: ' : 'Errore: ') + e.message; }
+}
+const giorniA = iso => Math.ceil((Date.parse(iso) - Date.now()) / 864e5);
+function bancaSotto(b) {
+  const g = b.scade ? giorniA(b.scade) : null;
+  const err = b.conti.filter(c => c.errore);
+  return (g === null ? '' : g <= 0 ? 'Consenso scaduto · ' : 'Consenso ancora ' + g + (g === 1 ? ' giorno · ' : ' giorni · ')) +
+    (b.conti.length === 1 ? '1 conto' : b.conti.length + ' conti') + (b.ultima ? ' · letta ' + fmtDataOra(Date.parse(b.ultima)) : ' · mai letta') +
+    (err.length ? ' · ⚠ ' + err.map(c => (c.conto || c.iban) + ': ' + c.errore).join(' · ') : '');
+}
+async function bancaApri(nome, btn) {
+  const testo = btn && btn.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = 'Un attimo…'; }
+  try {
+    const j = await api('bancaCollega', { banca: nome });
+    // la banca chiede la conferma nella sua app; al termine la pagina dice di tornare qui
+    const w = window.open(j.url, '_blank');
+    if (w) w.opener = null; else location.href = j.url;
+    toast('Conferma nella banca, poi torna qui e tocca Aggiorna');
+  } catch (e) { toast((e instanceof NetError ? 'Sei offline: ' : 'Errore: ') + e.message, true); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = testo; } }
+}
+async function bancaScegli() {
+  const box = $('bancaNuova'); if (!box) return;
+  fill(box, [el('div', { class: 'voce__sotto', style: 'padding:8px 0' }, 'Carico l\'elenco delle banche…')]);
+  let elenco;
+  try { elenco = (await api('bancaElenco')).banche; } catch (e) { fill(box, [el('div', { class: 'voce__sotto', style: 'padding:8px 0' }, 'Errore: ' + e.message)]); return; }
+  const inp = el('input', { class: 'input', list: 'bancaLista', placeholder: 'Cerca: Hype, Fineco, Trade Republic…', 'aria-label': 'Banca da collegare', autocomplete: 'off' });
+  const vai = el('button', { type: 'button', class: 'bottone-piccolo' }, 'Collega');
+  vai.onclick = () => {
+    const b = elenco.find(x => x.nome.toLowerCase() === inp.value.trim().toLowerCase());
+    if (!b) { toast('Scegli una banca dall\'elenco', true); return; }
+    bancaApri(b.nome, vai);
+  };
+  fill(box, [el('datalist', { id: 'bancaLista' }, ...elenco.map(b => el('option', { value: b.nome }, b.beta ? 'in prova' : null))),
+    el('div', { class: 'fila', style: 'flex-wrap:nowrap;gap:8px;padding:8px 0 12px' }, inp, vai)]);
+  inp.focus();
+}
+async function bancaLeggiOra(btn) {
+  btn.disabled = true; btn.textContent = 'Lettura in corso…';
+  try {
+    const r = await api('bancaSincronizza');
+    S.banca = r.stato; store.set('banca', S.banca);
+    const err = r.esiti.filter(x => x.errore);
+    toast(r.nuovi ? (r.nuovi === 1 ? '1 movimento nuovo da confermare' : r.nuovi + ' movimenti nuovi da confermare') + (err.length ? ' · ' + err.length + ' conti con errori' : '')
+      : err.length ? 'Lettura con errori: ' + err[0].conto + ' · ' + err[0].errore : 'Nessun movimento nuovo', !!err.length);
+  } catch (e) { toast((e instanceof NetError ? 'Sei offline: ' : 'Errore: ') + e.message, true); }
+  renderProfilo();
+}
+function sezioneBanche(sezione, gruppo) {
+  const b = S.banca;
+  if (!b || b.configurata === undefined) return [sezione('Banche'), gruppo([rigaProfilo('cloud', 'Banche collegate', b && b.errore || 'Caricamento…', null, null)])];
+  if (!b.configurata) return [sezione('Banche'), gruppo([rigaProfilo('cloud', 'Banche non collegate', 'Per leggere i movimenti da Hype, Fineco o Trade Republic imposta Enable Banking in Code.gs (guida-banche.md)', null, null)])];
+  const scollega = nome => {
+    const x = el('button', { type: 'button', class: 'tasto-testo t-muto' }, 'Scollega');
+    x.onclick = async () => {
+      if (!confirmTwice(x, 'Sicuro?')) return;
+      try { S.banca = await api('bancaScollega', { banca: nome }); store.set('banca', S.banca); toast(nome + ' scollegata'); } catch (e) { toast('Errore: ' + e.message, true); }
+      renderProfilo();
+    };
+    return x;
+  };
+  const rinnova = nome => { const x = el('button', { type: 'button', class: 'bottone-piccolo' }, 'Rinnova'); x.onclick = () => bancaApri(nome, x); return x; };
+  const daRiv = (b.daRivedere || []).reduce((t, x) => t + x.n, 0);
+  return [sezione('Banche'), gruppo([
+    ...b.banche.map(x => rigaProfilo('cc', x.nome, bancaSotto(x), null,
+      el('div', { class: 'fila', style: 'gap:4px;flex-wrap:nowrap' }, x.scade && giorniA(x.scade) <= 15 ? rinnova(x.nome) : null, scollega(x.nome)))),
+    daRiv ? rigaProfilo('imp', 'Da confermare', daRiv === 1 ? '1 movimento letto dalle banche' : daRiv + ' movimenti letti dalle banche', () => go('imp')) : null,
+    rigaProfilo('link', 'Collega una banca', 'Consenso di sola lettura, da rinnovare ogni 90–180 giorni', () => bancaScegli()),
+    el('div', { id: 'bancaNuova' }),
+    el('div', { class: 'fila', style: 'padding:0 0 12px' },
+      b.banche.length ? el('button', { type: 'button', class: 'bottone-piccolo', onclick: e => bancaLeggiOra(e.currentTarget) }, 'Leggi ora') : null,
+      el('button', { type: 'button', class: 'chip chip--piccola', onclick: () => { S.banca = null; caricaBanca(); renderProfilo(); } }, 'Aggiorna'),
+      el('span', { class: 'voce__sotto' }, b.automatica ? 'Lettura automatica ogni 6 ore' : 'Lettura automatica non attiva'))])];
+}
 function confirmTwice(btn, text) {
   if (btn.dataset.armed) { delete btn.dataset.armed; return true; }
   const orig = btn.textContent;
@@ -3176,6 +3287,7 @@ function renderImport() {
   $('impStart').classList.toggle('hidden', has);
   $('impReview').classList.toggle('hidden', !has);
   $('impDone').classList.add('hidden');
+  if (!has) { renderImpBanca(); if (!inProva() && S.view === 'imp') caricaBanca(); } // 10/12/2026: movimenti letti dalle banche
   if (!has || !S.cfg) return;
   const I = S.imp;
   impCategorieSicure(I); // bozze salvate prima di questa versione
@@ -3293,15 +3405,15 @@ function renderImpBar() {
     el('div', null, (ent ? conSegno(ent) : '') + (ent && usc ? ' · ' : '') + (usc ? conSegno(-usc) : ''))
   ]);
   const go = $('impGo');
-  go.disabled = !sel.length || missing > 0;
+  go.disabled = (!sel.length && !I.banca) || missing > 0;
   go.classList.remove('confirm');
-  go.textContent = missing ? (missing === 1 ? 'Manca 1 categoria' : 'Mancano ' + missing + ' categorie') : 'Importa ' + sel.length + (sel.length === 1 ? ' movimento' : ' movimenti');
+  go.textContent = missing ? (missing === 1 ? 'Manca 1 categoria' : 'Mancano ' + missing + ' categorie') : !sel.length ? 'Segna come visti' : 'Importa ' + sel.length + (sel.length === 1 ? ' movimento' : ' movimenti');
   clearTimeout(impConfirmTimer);
 }
 $('impGo').onclick = async () => {
   const go = $('impGo'), I = S.imp;
   const sel = I.rows.filter(r => r.sel && r.stato !== 'importato');
-  if (!sel.length || sel.some(r => !r.figlio)) return;
+  if ((!sel.length && !I.banca) || sel.some(r => !r.figlio)) return;
   if (!go.classList.contains('confirm')) {
     go.classList.add('confirm');
     go.textContent = 'Confermi? Scrivo ' + sel.length + ' righe';
@@ -3313,8 +3425,11 @@ $('impGo').onclick = async () => {
   try {
     const res = await api('importCommit', {
       conto: I.conto.nome, file: I.file,
-      righe: sel.map(r => ({ data: r.data, importo: r.importo, descrizione: r.desc, figlio: r.figlio, extra: 'Importato da file', hash: r.hash, chiave: r.solo ? '' : r.chiave }))
+      righe: sel.map(r => ({ data: r.data, importo: r.importo, descrizione: r.desc, figlio: r.figlio, extra: I.banca ? 'Importato dalla banca' : 'Importato da file', hash: r.hash, chiave: r.solo ? '' : r.chiave })),
+      // 10/12/2026: dalla banca, tutte le righe mostrate (anche scartate) non tornano più da confermare
+      banca: !!I.banca, bancaVisti: I.banca ? I.rows.map(r => r.bancaRif).filter(Boolean) : undefined
     });
+    if (I.banca) { S.banca = null; store.del('banca'); }
     S.cfg.recent = res.recent; store.set('init', S.cfg); renderRecent();
     S.imp = null; store.del('impDraft');
     S.stats = null; store.del('stats'); loadStatsSoon();
@@ -3326,7 +3441,7 @@ $('impGo').onclick = async () => {
       el('p', { class: 'cs' }, (res.primoId ? 'Righe aggiunte al foglio Operazioni con ID da ' + res.primoId + ' a ' + res.ultimoId + '. ' : '') +
         (res.saltate ? res.saltate + ' saltate perché già importate. ' : '') +
         (res.regoleNuove ? 'Ho imparato ' + res.regoleNuove + ' nuovi esercenti per i prossimi import.' : '')),
-      el('button', { class: 'btn ghost', onclick: () => { renderImport(); } }, 'Importa un altro file')
+      el('button', { class: 'btn ghost', onclick: () => { renderImport(); } }, I.banca ? 'Torna a Importa' : 'Importa un altro file')
     ]);
     done.classList.remove('hidden');
     toast('Import completato');

@@ -113,6 +113,7 @@
     anSet: a => { (imp[a.tipo] = imp[a.tipo] || {}); if (a.valore === null || a.valore === '') delete imp[a.tipo][a.chiave]; else imp[a.tipo][a.chiave] = a.valore; return { valore: a.valore === '' ? null : a.valore }; },
     addCategoria: a => { const c = categorie.find(x => x.padre === a.padre) || categorie[0]; c.figli.push(a.nome); return { tipo: 'figlio', id: 900 + c.figli.length, idPadre: 1, nome: a.nome, padre: c.padre }; },
     importPreview: () => { throw new Error('Nella modalità prova l\'import da file non è disponibile.'); },
+    bancaStato: () => ({ configurata: false, automatica: false, banche: [], daRivedere: [] }), // 10/12/2026
     stockAdd: () => ({ id: 99 })
   };
   window.DEMO = {
