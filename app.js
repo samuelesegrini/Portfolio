@@ -75,7 +75,7 @@ function el(tag, attrs, ...kids) {
   kids.flat().forEach(c => { if (c !== null && c !== undefined && c !== false) e.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c); });
   return e;
 }
-function fill(node, kids) { node.replaceChildren(...kids.filter(Boolean)); }
+function fill(node, kids) { node.replaceChildren(...kids.filter(Boolean)); animaDopo(node); }
 function chip(text, on, onclick, cls) { return el('button', { type: 'button', class: 'chip' + (cls ? ' ' + cls : '') + (on ? ' on' : ''), onclick }, text); }
 function toast(msg, err) {
   const t = $('toast');
@@ -85,6 +85,108 @@ function toast(msg, err) {
   toast._t = setTimeout(() => { t.className = 'toast' + (err ? ' err' : ''); }, err ? 5000 : 2600);
 }
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/* ======================= MOVIMENTO (10/12/2026) =======================
+   Animazioni del documento "Animazioni per Finanze": numeri che contano quando cambiano, barre e grafici che si
+   riempiono la prima volta che compaiono, ingresso delle schermate. Il resto è CSS (ds/moto.css).
+   Con "Riduci movimento" i numeri compaiono già al valore finale e restano solo dissolvenze brevi. */
+const rmq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+const moto = () => !(rmq && rmq.matches) && !document.hidden;
+const numeriVisti = {}, entrateViste = new Map(); // chiave → quando è comparsa la prima volta
+// un numero grande (Home, Patrimonio, Finanziamenti…): se cambia davvero conta dal valore di prima al nuovo in 600 ms
+function numeroConta(chiave, valore, formato) {
+  const s = el('span', { 'data-conta': chiave }, formato(valore));
+  s._conta = { valore, formato };
+  return s;
+}
+function contaNumero(n, da, a, formato) {
+  const t0 = performance.now(), dur = 600, curva = x => 1 - Math.pow(1 - x, 3);
+  n.textContent = formato(da);
+  const passo = t => {
+    if (!n.isConnected) return;
+    const x = Math.min(1, (t - t0) / dur);
+    n.textContent = formato(x < 1 ? da + (a - da) * curva(x) : a);
+    if (x < 1) requestAnimationFrame(passo);
+  };
+  requestAnimationFrame(passo);
+}
+// riempimento di una barra in percentuale; oltre il tetto la parte in più è rossa e arriva per ultima
+function barraSpan(pct) {
+  const s = el('span', { style: 'width:' + Math.min(100, Math.max(0, pct)).toFixed(1) + '%' });
+  if (pct > 100) { s.className = 'oltre'; s.style.setProperty('--tetto', (10000 / pct).toFixed(1) + '%'); }
+  return s;
+}
+// dopo ogni fill() della pagina visibile: numeri cambiati, barre e grafici alla prima apparizione nella visita
+function animaDopo(node) {
+  const vista = node.closest && node.closest('.view');
+  if (!vista || vista.classList.contains('hidden')) return;
+  node.querySelectorAll('[data-conta]').forEach(n => {
+    const c = n._conta; if (!c) return;
+    const prima = numeriVisti[n.dataset.conta]; numeriVisti[n.dataset.conta] = c.valore;
+    if (prima !== undefined && Math.abs(prima - c.valore) >= 0.5 && moto()) contaNumero(n, prima, c.valore, c.formato);
+  });
+  // ridisegnata mentre l'animazione è ancora in corso (i dati arrivano subito dopo), la riprende da dov'era
+  const nuovo = (n, sel) => {
+    const k = vista.id + ':' + sel + ':' + Array.prototype.indexOf.call(vista.querySelectorAll(sel), n), ora = performance.now();
+    if (!entrateViste.has(k)) entrateViste.set(k, ora);
+    const passato = ora - entrateViste.get(k);
+    if (passato > 450 || !moto()) return false;
+    if (passato > 0) n.style.animationDelay = -Math.round(passato) + 'ms';
+    return true;
+  };
+  const nuova = node.querySelector('[data-nuova]');
+  if (nuova && S.voceNuova) { // ridisegnata durante l'animazione, la riprende da dov'era
+    const n = S.voceNuova, ora = performance.now(); if (!n.mostrata) n.mostrata = ora;
+    if (ora - n.mostrata > 0) nuova.style.animationDelay = -Math.round(ora - n.mostrata) + 'ms';
+    nuova.classList.add('voce--entra');
+  }
+  node.querySelectorAll('.barra>span').forEach(n => { if (nuovo(n, '.barra>span')) n.classList.add('barra-entra'); });
+  node.querySelectorAll('.grafico').forEach(g => {
+    if (!nuovo(g, '.grafico')) return;
+    g.classList.add('grafico--entra');
+    if (g.style.animationDelay) g.querySelectorAll('*').forEach(x => { x.style.animationDelay = g.style.animationDelay; });
+    g.querySelectorAll('polyline[fill="none"]:not([stroke-dasharray])').forEach(p => { p.setAttribute('pathLength', '1'); p.classList.add('disegna'); });
+  });
+}
+// entrando in una vista se ne dimentica la visita precedente: barre e grafici si animano di nuovo
+function nuovaVisita(sezione) { const p = 'v-' + sezione + ':'; entrateViste.forEach((_, k) => { if (k.indexOf(p) === 0) entrateViste.delete(k); }); }
+// ingresso di una schermata: 'avanti' da destra, 'indietro' da sinistra, 'scheda' in dissolvenza, 'sale' dal basso
+function entraVista(sez, tipo) {
+  if (!tipo || document.hidden) return;
+  if (!moto()) tipo = 'scheda'; // con "Riduci movimento" solo una breve dissolvenza
+  sez.classList.remove('entra-avanti', 'entra-indietro', 'entra-scheda', 'entra-sale'); void sez.offsetWidth;
+  sez.classList.add('entra-' + tipo);
+  const via = e => { if (e.target !== sez) return; sez.classList.remove('entra-' + tipo); sez.removeEventListener('animationend', via); };
+  sez.addEventListener('animationend', via);
+}
+// chiudendo un popup (o il pannello) su schermo largo: una copia resta un attimo e sfuma, insieme al velo
+function esceFoglio() {
+  const f = document.querySelector('section.view.foglio:not(.hidden)'), velo = $('foglioVelo');
+  if (!f || !moto()) return;
+  const copia = f.cloneNode(true), cv = velo.cloneNode(false), alto = f.scrollTop;
+  copia.classList.remove('foglio--resta'); copia.classList.add('foglio--esce'); copia.setAttribute('aria-hidden', 'true'); copia.removeAttribute('role'); copia.inert = true;
+  cv.className = 'foglio-velo foglio--esce'; cv.removeAttribute('id');
+  f.parentNode.appendChild(cv); f.parentNode.appendChild(copia); copia.scrollTop = alto; // in fondo: gli id restano quelli dell'originale
+  setTimeout(() => { copia.remove(); cv.remove(); }, 260);
+}
+// salvataggio riuscito: il pulsante diventa una spunta verde per un momento
+function spuntaSalvato(b, ms) {
+  if (!b) return Promise.resolve();
+  b.classList.add('bottone--fatto'); b.setAttribute('aria-label', 'Salvata');
+  b.replaceChildren(svgIco('<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="24"/></svg>'));
+  return new Promise(ok => setTimeout(ok, moto() ? ms : 0));
+}
+// la riga appena salvata (o ripristinata con Annulla) apre lo spazio in cima alla lista
+// (la riga viene solo segnata: l'animazione parte, una volta, quando la lista è davvero sullo schermo, vedi animaDopo)
+function voceNuova(r) {
+  const n = S.voceNuova;
+  if (!n || Date.now() - n.t > 4000 || (n.mostrata && performance.now() - n.mostrata > 240) || !moto()) return false;
+  return n.chiave ? chiaveOp(r) === n.chiave : (r.desc || '') === (n.desc || '') && Math.abs(r.importo - n.importo) < 0.001;
+}
+// silhouette delle tessere al posto dello spinner mentre i dati arrivano
+function sagome(n) {
+  return el('div', { class: 'sagome', role: 'status', 'aria-busy': 'true', 'aria-label': 'Caricamento' }, Array.from({ length: n || 3 }, () => el('div', { class: 'sagoma' }, el('i'), el('i'), el('i'))));
+}
 
 /* ======================= API ======================= */
 class NetError extends Error {}
@@ -252,6 +354,11 @@ function msgCampo(inp) {
 }
 function statoCampo(inp, stato, testo) { // stato: 'errore' | 'ok' | null
   const m = msgCampo(inp);
+  // 10/12/2026: la prima volta che compare l'errore il campo fa un piccolo scuotimento (non a ogni tasto)
+  if (stato === 'errore' && !inp.classList.contains('f--errore') && moto()) {
+    inp.classList.remove('f--scuoti'); void inp.offsetWidth; inp.classList.add('f--scuoti');
+    inp.addEventListener('animationend', () => inp.classList.remove('f--scuoti'), { once: true });
+  }
   inp.classList.toggle('f--errore', stato === 'errore'); inp.classList.toggle('f--ok', stato === 'ok');
   if (stato === 'errore') inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid');
   m.className = 'campo-msg' + (stato ? ' campo-msg--' + stato : '');
@@ -446,6 +553,7 @@ function testaFoglio(sez, v) {
   t.querySelector('h2').textContent = TITLES[v] || '';
 }
 function go(v, tornando) {
+  const prima = S.view, eraFoglio = document.body.classList.contains('con-foglio');
   if (!tornando && S.view && S.view !== v && VISTE_RADICE.indexOf(v) < 0) S.da[v] = S.view;
   // la pagina che resta visibile sotto il foglio: quella da cui lo si apre (o quella sotto il foglio precedente)
   const foglio = largo() ? foglioDi(v) : '';
@@ -472,6 +580,7 @@ function go(v, tornando) {
   const sezione = sezDi(v), sezSotto = sezDi(sotto);
   // 10/12/2026: passando da un popup all'altro la cornice resta ferma e scorre solo il contenuto
   const popupPrima = document.querySelector('section.view.foglio[data-foglio="popup"]:not(.hidden)');
+  if (eraFoglio && !foglio && prima !== v) esceFoglio();
   ['home', 'analisi', 'mov', 'rapido', 'profilo', 'det', 'chiusura', 'chiusa', 'carte', 'conto', 'fin', 'fin-nuovo', 'fin-est', 'mese', 'ins', 'and', 'cmp', 'imp', 'cat', 'cc', 'gc', 'sd', 'cerca', 'an', 'st1', 'st2', 'st3', 'pat'].forEach(k => {
     const sez = $('v-' + k); sez.classList.toggle('hidden', k !== sezione && k !== sezSotto);
     sez.classList.toggle('foglio', !!foglio && k === sezione); if (foglio && k === sezione) sez.dataset.foglio = foglio;
@@ -479,6 +588,12 @@ function go(v, tornando) {
     if (k === sezione && foglio && DA_PROFILO.indexOf(v) >= 0 && !sez.querySelector('.intestazione')) testaFoglio(sez, v);
   });
   const sezNuova = $('v-' + sezione), resta = foglio === 'popup' && popupPrima && popupPrima !== sezNuova;
+  // 10/12/2026: come entra la nuova schermata (i popup hanno le loro animazioni in ds/app.css)
+  if (prima && prima !== v) {
+    nuovaVisita(sezione);
+    const rad = x => VISTE_RADICE.indexOf(x) >= 0, modale = x => FOGLI[x] === 'popup';
+    if (!foglio && !eraFoglio) entraVista(sezNuova, rad(v) && rad(prima) ? 'scheda' : modale(v) && !modale(prima) ? 'sale' : modale(prima) && !modale(v) ? 'scheda' : tornando ? 'indietro' : 'avanti');
+  }
   document.querySelectorAll('section.view.foglio--resta').forEach(x => { if (x !== sezNuova || !resta) x.classList.remove('foglio--resta'); });
   if (resta) {
     sezNuova.classList.remove('foglio--resta'); void sezNuova.offsetWidth; // riparte l'animazione anche tornando su una vista già vista
@@ -737,6 +852,10 @@ $('save').onclick = async () => {
   } finally {
     F.busy = false; $('save').textContent = 'Salva operazione'; validate();
   }
+  // 10/12/2026: nel modulo completo la conferma è la spunta sul pulsante (dall'inserimento rapido la mostra il suo pulsante)
+  if (S.voceNuova && Date.now() - S.voceNuova.t < 3000 && S.view === 'ins' && !$('v-ins').classList.contains('hidden')) {
+    const b = $('save'); await spuntaSalvato(b, 700); b.classList.remove('bottone--fatto'); b.removeAttribute('aria-label'); b.textContent = 'Salva operazione'; validate();
+  }
 };
 /* ---- Avviso budget (09/12/2026) ----
    Dopo un'uscita controllo il budget della categoria nel mese dell'operazione (budget e operazioni di Analisi,
@@ -829,6 +948,7 @@ async function salvaModifica(payload) {
 
 function afterSave(p) {
   store.set('conto', p.conto);
+  S.voceNuova = { desc: p.descrizione, importo: p.importo, t: Date.now() }; // la riga nuova apre lo spazio in Home e Movimenti
   if (p.descrizione && !S.cfg.suggestions.some(s => s.d.toLowerCase() === p.descrizione.toLowerCase())) {
     S.cfg.suggestions.unshift({ d: p.descrizione, c: p.conto, g: p.categoria, s: Math.sign(p.importo) });
   }
@@ -1071,7 +1191,15 @@ function makeChart(id, config) {
   Object.keys(S.charts).forEach(k => { const c = S.charts[k]; if (c && (!c.canvas || !c.canvas.isConnected)) { c.destroy(); delete S.charts[k]; } });
   if (S.charts[id]) S.charts[id].destroy();
   config.plugins = (config.plugins || []).concat(crosshair);
-  S.charts[id] = new Chart($(id), config);
+  // 10/12/2026: il grafico si anima solo la prima volta che compare nella visita, mai cambiando filtro o periodo:
+  // le barre crescono dalla base (animazione di Chart.js), le linee si scoprono da sinistra (clip-path sul canvas)
+  const cv = $(id), vista = cv.closest('.view'), k = (vista ? vista.id : '') + ':chart:' + id, prima = !entrateViste.has(k) && moto();
+  entrateViste.set(k, performance.now());
+  const barre = config.type === 'bar' || ((config.data && config.data.datasets) || []).some(d => d.type === 'bar');
+  config.options = Object.assign({}, config.options, { animation: prima && barre ? { duration: 500, easing: 'easeOutCubic' } : false });
+  cv.classList.remove('grafico--svela');
+  if (prima && !barre) { void cv.offsetWidth; cv.classList.add('grafico--svela'); }
+  S.charts[id] = new Chart(cv, config);
 }
 /* 09/12/2026: senza dati (tutto a zero) Chart.js disegna un asse -1…1 a passi di 0,2 e le etichette
    arrotondate si ripetono ("1 €, 1 €"): do un intervallo minimo all'asse e tolgo i valori con la stessa etichetta. */
@@ -1138,7 +1266,7 @@ function renderHome() {
     svgIco('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'));
   const parti = [el('div', { class: 'intestazione' }, avatar,
     el('div', { class: 'intestazione__testi' }, el('div', { class: 'etichetta' }, giorno[0].toUpperCase() + giorno.slice(1)), el('div', { style: 'font-size:20px;font-weight:900' }, nome ? 'Ciao ' + nome : 'Le tue finanze')), cerca)];
-  if (!S.stats) { parti.push(el('div', { class: 'tessera home-vuota' }, 'Caricamento dei dati…')); fill(box, parti); return; }
+  if (!S.stats) { parti.push(sagome(3)); fill(box, parti); return; }
 
   // il mese in corso: speso finora, stima a fine mese e media (dalle operazioni, se già caricate)
   const tot = totaliMese(filtered()), nomeMeseOra = MESI_LUNGHI[kOra % 12];
@@ -1148,7 +1276,7 @@ function renderHome() {
   const pctBarra = stima ? Math.min(100, speso / stima * 100) : Math.min(100, oggi.getDate() / giorniMese * 100);
   parti.push(el('section', { class: 'tessera' },
     el('div', { class: 'tessera__testa', style: 'align-items:center' }, el('span', { class: 'etichetta' }, nomeMeseOra + ' finora'), el('span', { class: 'pillola' }, 'giorno ' + oggi.getDate() + ' di ' + giorniMese)),
-    el('div', { class: 'cifra cifra--grande', style: 'margin-top:2px' }, speso ? '−' + eur0(speso) : eur0(0)),
+    el('div', { class: 'cifra cifra--grande', style: 'margin-top:2px' }, numeroConta('home-speso', speso, x => Math.round(x) ? '−' + eur0(x) : eur0(0))),
     el('div', { class: 'etichetta', style: 'font-size:13px' }, 'uscite', stima !== null ? [' · stima a fine mese ', el('span', { class: 't-testo' }, eur0(stima))] : '', media !== null ? ' · media ' + eur0(media) : ''),
     el('div', { class: 'barra barra--alta barra--giallo', style: 'margin-top:10px' }, el('span', { style: 'width:' + pctBarra.toFixed(1) + '%' })),
     el('div', { class: 'scala' }, el('span', null, 'speso'), el('span', null, stima !== null ? 'stima' : 'fine mese'))));
@@ -1184,14 +1312,14 @@ function renderHome() {
     parti.push(tesseraDs('Budget di ' + nomeMeseOra.toLowerCase(), righe.map(x => {
       const pct = x.s / x.b * 100, col = pct > 100 ? 'rosso' : pct >= 80 ? 'giallo' : 'verde';
       return el('div', { class: 'riga-budget', style: 'cursor:pointer', onclick: () => vediMovimenti({ titolo: x.p + ' · ' + nomeMeseOra.toLowerCase(), padre: x.p, dal: iso(oggi).slice(0, 8) + '01', al: iso(oggi), tipo: 'uscite' }) }, el('span', { class: 'riga-budget__nome' }, icoCategoria(x.p), x.p),
-        el('div', { class: 'barra barra--' + col }, el('span', { style: 'width:' + Math.min(100, pct).toFixed(1) + '%' })),
+        el('div', { class: 'barra barra--' + col }, barraSpan(pct)),
         el('span', { class: 'riga-budget__valore' }, Math.round(x.s) + ' / ' + Math.round(x.b)));
     }), linkDs('Tutti', 'an-budget')));
   }
   // ultime operazioni (comprese quelle in coda)
   if (S.cfg) {
     const ult = conCoda(S.cfg.recent || []).slice(0, 3);
-    parti.push(tesseraDs('Ultime operazioni', ult.length ? ult.map(r => el('div', { class: 'voce', style: 'cursor:pointer', onclick: () => apriDettaglio(r) },
+    parti.push(tesseraDs('Ultime operazioni', ult.length ? ult.map(r => el('div', { class: 'voce', 'data-nuova': voceNuova(r) ? '1' : null, style: 'cursor:pointer', onclick: () => apriDettaglio(r) },
       el('span', { class: 'icona-tessera icona-tessera--piccola' }, icoCategoria(r.cat, r.padre, r.desc)),
       el('div', { class: 'voce__testi' }, el('div', { class: 'voce__titolo' }, r.desc || r.cat), el('div', { class: 'voce__sotto' }, (r.attesa ? r.attesa + ' · ' : '') + r.data + ' · ' + r.cat + ' · ' + r.conto)),
       el('span', { class: 'voce__valore' + (r.importo > 0 ? ' t-verde' : '') }, (r.importo > 0 ? '+' : '') + eur(r.importo)))) : [el('div', { class: 'home-vuota' }, 'Nessuna operazione')],
@@ -1215,7 +1343,7 @@ function renderAnalisiHub() {
   const w = 300, h = 90, bw = (w - 10) / 12;
   let barre = '';
   ris.forEach((r, i) => { const hh = Math.max(2, Math.abs(r) / maxR * (h - 24)), x = 5 + i * bw + bw * .15;
-    barre += '<rect x="' + x.toFixed(1) + '" y="' + (r >= 0 ? h - 18 - hh : h - 18).toFixed(1) + '" width="' + (bw * .7).toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="3" style="fill:var(--' + (r < 0 ? 'rosso' : r > mediana * 1.5 && r > 0 ? 'giallo' : 'verde') + ')"/>' +
+    barre += '<rect' + (r < 0 ? ' class="giu"' : '') + ' x="' + x.toFixed(1) + '" y="' + (r >= 0 ? h - 18 - hh : h - 18).toFixed(1) + '" width="' + (bw * .7).toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="3" style="fill:var(--' + (r < 0 ? 'rosso' : r > mediana * 1.5 && r > 0 ? 'giallo' : 'verde') + ')"/>' +
       '<text x="' + (x + bw * .35).toFixed(1) + '" y="' + (h - 4) + '" text-anchor="middle">' + MESI[mesi[i] % 12][0] + '</text>'; });
   const grafico = svgIco('<svg class="grafico" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Risparmio mensile negli ultimi 12 mesi">' + barre + '</svg>');
   const val = (l, v, c) => el('div', null, el('div', { class: 'etichetta' }, l), el('div', { style: 'font-size:17px;font-weight:900', class: c || '' }, v));
@@ -1375,9 +1503,10 @@ function rigaMovimento(r) {
   voce.onclick = () => { if (!voce._scorsa) apriDettaglio(r); };
   voce.onkeydown = e => { if (e.key === 'Enter') apriDettaglio(r); else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); eliminaConAnnulla(r); } };
   scorriPerEliminare(voce, r);
-  return el('div', { class: 'scorri' }, el('span', { class: 'scorri__fondo', 'aria-hidden': 'true' }, 'Elimina'), voce);
+  return el('div', { class: 'scorri', 'data-nuova': voceNuova(r) ? '1' : null }, el('span', { class: 'scorri__fondo', 'aria-hidden': 'true' }, svgIco(CESTINO), 'Elimina'), voce);
 }
 
+const CESTINO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
 // trascinamento orizzontale con il dito (o il mouse): oltre un terzo della riga l'operazione viene eliminata
 function scorriPerEliminare(voce, r) {
   let x0 = null, y0 = 0, dx = 0, attivo = false;
@@ -1397,7 +1526,10 @@ function scorriPerEliminare(voce, r) {
     if (!attivo) return;
     voce._scorsa = true; setTimeout(() => { voce._scorsa = false; }, 250);
     voce.style.transition = 'transform .18s ease-out';
-    if (dx < -Math.min(120, voce.offsetWidth * 0.33)) { voce.style.transform = 'translateX(-105%)'; setTimeout(() => eliminaConAnnulla(r), 170); }
+    if (dx < -Math.min(120, voce.offsetWidth * 0.33)) { // 10/12/2026: la riga esce a sinistra, poi si chiude in altezza
+      voce.style.transform = 'translateX(-105%)';
+      setTimeout(() => { if (!moto()) { eliminaConAnnulla(r); return; } voce.parentNode.classList.add('scorri--chiude'); setTimeout(() => eliminaConAnnulla(r), 200); }, 170);
+    }
     else { voce.style.transform = ''; setTimeout(() => { voce.style.transition = ''; voce.parentNode.classList.remove('scorri--attivo'); }, 200); }
   };
   voce.addEventListener('pointerup', fine);
@@ -1405,23 +1537,34 @@ function scorriPerEliminare(voce, r) {
 }
 
 /* ---- Annulla invece della doppia conferma (09/12/2026) ---- */
-function mostraAvviso(testo, azione, alClic) {
+function mostraAvviso(testo, azione, alClic, durata) {
+  const a = $('avviso');
+  clearTimeout(mostraAvviso.t);
   $('avvisoTesto').textContent = testo;
   $('avvisoAzione').textContent = azione;
   $('avvisoAzione').onclick = alClic;
-  $('avviso').classList.remove('hidden');
+  a.classList.remove('hidden', 'avviso--esce', 'avviso--tempo'); void a.offsetWidth; // riparte l'animazione anche se era già visibile
+  if (durata) { a.style.setProperty('--durata', durata + 'ms'); a.classList.add('avviso--tempo'); } // 10/12/2026: si vede quanto tempo resta per annullare
 }
-const nascondiAvviso = () => $('avviso').classList.add('hidden');
+// 10/12/2026: l'avviso esce sfumando invece di sparire di colpo
+function nascondiAvviso() {
+  const a = $('avviso'); if (a.classList.contains('hidden')) return;
+  clearTimeout(mostraAvviso.t);
+  if (!moto()) { a.classList.add('hidden'); return; }
+  a.classList.add('avviso--esce');
+  mostraAvviso.t = setTimeout(() => a.classList.add('hidden'), 160);
+}
 function eliminaConAnnulla(r) {
   if (S.elim) confermaEliminazione(); // una alla volta: la precedente parte subito
   S.movNascoste.add(chiaveOp(r));
   S.elim = { r, timer: setTimeout(confermaEliminazione, 5000) };
-  mostraAvviso((r.desc || r.cat) + ' ' + eur(r.importo) + ' eliminata', 'Annulla', annullaEliminazione);
+  mostraAvviso((r.desc || r.cat) + ' ' + eur(r.importo) + ' eliminata', 'Annulla', annullaEliminazione, 5000);
   renderMovimenti();
 }
 function annullaEliminazione() {
   const e = S.elim; if (!e) return;
   clearTimeout(e.timer); S.elim = null;
+  S.voceNuova = { chiave: chiaveOp(e.r), t: Date.now() }; // la riga torna al suo posto aprendo lo spazio
   S.movNascoste.delete(chiaveOp(e.r));
   nascondiAvviso(); renderMovimenti();
 }
@@ -1472,6 +1615,12 @@ function rapCifre() { // "1234,5" → "1.234,5"
   const c = S.rap.cifre || '0', [i, d] = c.split(',');
   return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (d !== undefined ? ',' + d : '');
 }
+// 10/12/2026: la cifra appena scritta entra dal basso (le altre restano ferme)
+function rapCifreAnimate() {
+  const t = rapCifre(), k = S.rap.ultimo;
+  if (!k || k === '⌫' || !S.rap.cifre || !moto()) return t;
+  return [t.slice(0, -1), el('span', { class: 'cifra-nuova' }, t.slice(-1))];
+}
 function rapTasto(k) {
   const R = S.rap; let c = R.cifre;
   if (k === '⌫') c = c.slice(0, -1);
@@ -1480,7 +1629,7 @@ function rapTasto(k) {
     if (/,\d\d$/.test(c) || (c.indexOf(',') < 0 && c.length >= 7)) return;
     c = (c === '0' ? '' : c) + k;
   } else return;
-  R.cifre = c; renderRapido();
+  R.cifre = c; R.ultimo = k; renderRapido(); R.ultimo = null;
 }
 document.addEventListener('keydown', e => { // tastiera fisica sul passo 1
   if (S.view !== 'rapido' || !S.rap || S.rap.passo !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1510,13 +1659,13 @@ function renderRapido() {
     rapTesta(1, () => { delete S.da.rapido; go(R.da || 'home', true); }),
     el('div', { class: 'segmenti' + (col === 'arancio' ? ' segmenti--arancio' : '') }, seg('Uscita', -1), seg('Entrata', 1)),
     el('div', { class: 'importo', 'aria-live': 'polite' }, el('span', { class: 'importo__valuta' }, '€'),
-      el('span', { class: 'importo__cifra' + (R.cifre ? '' : ' t-muto') }, rapCifre()), el('span', { class: 'importo__cursore' })),
+      el('span', { class: 'importo__cifra' + (R.cifre ? '' : ' t-muto') }, rapCifreAnimate()), el('span', { class: 'importo__cursore' })),
     el('div', { class: 'fila', style: 'justify-content:center' },
       chip('Oggi', R.giorno === 0, () => { R.giorno = 0; renderRapido(); }),
       chip('Ieri', R.giorno === -1, () => { R.giorno = -1; renderRapido(); }),
       conti.length ? chip(R.conto || 'Conto', true, () => { const i = conti.indexOf(R.conto); R.conto = conti[(i + 1) % conti.length]; renderRapido(); }) : null),
     el('div', { class: 'riempi' }),
-    el('div', { class: 'tastierino' }, [...'123456789', ',', '0', '⌫'].map(k => el('button', { type: 'button', class: 'tasto', 'aria-label': k === '⌫' ? 'Cancella' : k === ',' ? 'Virgola' : k, onclick: () => rapTasto(k) }, k))),
+    el('div', { class: 'tastierino' }, [...'123456789', ',', '0', '⌫'].map(k => el('button', { type: 'button', class: 'tasto' + (R.ultimo === k && moto() ? ' tasto--acceso' : ''), 'aria-label': k === '⌫' ? 'Cancella' : k === ',' ? 'Virgola' : k, onclick: () => rapTasto(k) }, k))),
     el('button', { type: 'button', class: 'bottone', disabled: rapImporto() > 0 ? null : '', onclick: () => { R.passo = 2; renderRapido(); } }, 'Avanti')]);
 }
 
@@ -1591,7 +1740,7 @@ function renderRapidoSugg() {
     const dopo = prima + imp, pct = dopo / tetto * 100;
     fine.push(el('section', { class: 'tessera' }, el('div', { class: 'fila', style: 'flex-wrap:nowrap;gap:12px' }, icoCategoria(padre),
       el('div', { style: 'flex:1' }, el('div', { style: 'font-size:13px;font-weight:800' }, 'Budget ' + padre + ': ' + eur(prima) + ' → ' + eur(dopo) + ' di ' + eur0(tetto)),
-        el('div', { class: 'barra barra--' + (pct > 100 ? 'rosso' : pct >= 80 ? 'giallo' : 'verde'), style: 'margin-top:6px' }, el('span', { style: 'width:' + Math.min(100, pct).toFixed(1) + '%' }))))));
+        el('div', { class: 'barra barra--' + (pct > 100 ? 'rosso' : pct >= 80 ? 'giallo' : 'verde'), style: 'margin-top:6px' }, barraSpan(pct))))));
   }
   const ok = rapDescrizione() && R.cat && imp > 0;
   fine.push(el('button', { type: 'button', id: 'rapSalva', class: 'bottone', disabled: ok ? null : '', onclick: salvaRapido },
@@ -1621,6 +1770,7 @@ async function salvaRapido() {
   if (b) { b.disabled = true; b.textContent = 'Salvataggio…'; }
   await $('save').onclick();
   if ($('desc').value) { go('ins'); return; } // errore: il modulo resta compilato per riprovare
+  await spuntaSalvato($('rapSalva'), 320); // 10/12/2026: la spunta verde, poi il foglio si chiude
   S.rap = null;
   delete S.da.rapido; go(R.da || 'home', true);
 }
@@ -1872,7 +2022,22 @@ function passiChiusura(K) {
       sotto: ctrl.length ? [...new Set(ctrl.map(x => x.c.titolo.toLowerCase()))].slice(0, 2).join(' · ') : 'nessuna cosa da controllare', azione: ctrl.length ? ['Rivedi', () => go('carte')] : null },
     { fatto: nSaldi > 0 && okSaldi === nSaldi, titolo: 'Verifica i saldi con la banca', sotto: okSaldi ? okSaldi + ' di ' + nSaldi + ' conti tornano' : nSaldi + (nSaldi === 1 ? ' conto' : ' conti') }];
 }
-const spunta = (fatto, n) => el('span', { class: 'spunta' + (fatto ? ' spunta--fatta' : '') }, fatto ? '✓' : String(n));
+// 10/12/2026: un passo appena completato si spunta con un tratto che si disegna (solo nel momento in cui cambia)
+const spunteViste = {};
+function spunta(fatto, n, chiave) {
+  const prima = chiave ? spunteViste[chiave] : undefined; if (chiave) spunteViste[chiave] = fatto;
+  if (!fatto) return el('span', { class: 'spunta' }, String(n));
+  return el('span', { class: 'spunta spunta--fatta' + (prima === false && moto() ? ' spunta--disegna' : ''), 'aria-label': 'fatto' },
+    svgIco('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="24"/></svg>'));
+}
+// a mese chiuso: il distintivo cresce e cadono pochi coriandoli, una volta sola per ogni mese
+function coriandoli() {
+  const col = ['verde', 'giallo', 'blu', 'arancio', 'viola', 'teal', 'rosso'];
+  return el('span', { class: 'coriandoli', 'aria-hidden': 'true' }, Array.from({ length: 16 }, (_, i) => {
+    const a = (i / 16) * Math.PI * 2 + Math.random() * .4, d = 70 + Math.random() * 60;
+    return el('i', { style: 'background:var(--' + col[i % col.length] + ');--x:' + Math.round(Math.cos(a) * d) + 'px;--y:' + Math.round(Math.sin(a) * d * .7 + 40) + 'px;--r:' + Math.round(Math.random() * 540 - 270) + 'deg' });
+  }));
+}
 // tessera della Home
 function tesseraChiusura(K) {
   if (!S.cc && !tesseraChiusura.carico) { tesseraChiusura.carico = true; api('conti').then(r => { S.cc = { conti: r.conti, oggi: r.oggi, ts: Date.now() }; store.set('cc', S.cc); if (S.view === 'home') renderHome(); }).catch(() => {}); }
@@ -1882,7 +2047,7 @@ function tesseraChiusura(K) {
       el('div', { style: 'flex:1' }, el('div', { class: 'etichetta' }, nomeMeseK(K) + ' è finito'), el('div', { style: 'font-size:21px;font-weight:900' }, 'Chiudi il mese')),
       el('span', { style: 'font-size:22px;font-weight:900;color:var(--giallo-testo)' }, fatti + '/' + (P.length + 1))),
     el('div', { class: 'barra barra--giallo', style: 'margin:12px 0 2px;height:12px' }, el('span', { style: 'width:' + (fatti / (P.length + 1) * 100) + '%' })),
-    P.map((p, i) => el('div', { class: 'passo' }, spunta(p.fatto, i + 1),
+    P.map((p, i) => el('div', { class: 'passo' }, spunta(p.fatto, i + 1, K + ':' + i),
       el('div', { style: 'flex:1;min-width:0' }, el('div', { class: 'passo__titolo' }, p.titolo), el('div', { class: 'voce__sotto' }, p.sotto)),
       p.azione ? el('button', { type: 'button', class: 'bottone-piccolo', onclick: p.azione[1] }, p.azione[0]) : null)),
     el('button', { type: 'button', class: 'bottone', style: 'margin-top:12px', onclick: () => { S.chiudiK = K; go('chiusura'); } }, 'Continua'));
@@ -1928,8 +2093,9 @@ function renderChiusa() {
   const ris = x.e !== null ? x.e - x.u : null, serie = serieChiusure(K);
   const ks = Object.keys(c).map(Number).sort((a, b) => a - b); let record = 0, cur = 0, prev = null;
   ks.forEach(k => { cur = prev === k - 1 ? cur + 1 : 1; prev = k; record = Math.max(record, cur); });
+  const festa = store.get('festaChiusa', null) !== K; if (festa) store.set('festaChiusa', K);
   fill(box, [
-    el('div', { class: 'chiusa-testa' }, el('span', { class: 'distintivo distintivo--grande distintivo--teal', style: 'width:72px;height:72px;font-size:28px' }, '!!'),
+    el('div', { class: 'chiusa-testa' + (festa && moto() ? ' festa' : '') }, festa && moto() ? coriandoli() : null, el('span', { class: 'distintivo distintivo--grande distintivo--teal', style: 'width:72px;height:72px;font-size:28px' }, '!!'),
       el('h1', null, nomeMeseK(K) + ' è chiuso'), el('div', { class: 'voce__sotto', style: 'font-size:14px' }, x.differenze ? 'con ' + x.differenze + (x.differenze === 1 ? ' saldo che non torna' : ' saldi che non tornano') : 'tutto torna con la banca')),
     el('div', { class: 'griglia' },
       el('div', { class: 'tessera kpi' }, el('div', { class: 'kpi__testa' }, svgIco(Icone.perEtichetta('Risparmio', 20)), el('span', { class: 'etichetta' }, 'Risparmiati')),
@@ -1948,7 +2114,7 @@ S.carte = { saltate: new Set() };
 const LIVELLI = { alto: ['??', 'rosso', 'Importante'], medio: ['?!', 'giallo', 'Da verificare'], basso: ['!', 'blu', 'Suggerimento'] };
 function renderCarte() {
   const box = $('carte'); if (!box) return;
-  if (!S.an) { fill(box, [el('div', { class: 'tessera home-vuota' }, 'Caricamento…')]); caricaOperazioni(false).then(() => { if (S.view === 'carte') renderCarte(); }).catch(e => { if (S.view === 'carte') fill(box, [el('div', { class: 'tessera home-vuota' }, (e instanceof NetError ? 'Sei offline: ' : 'Errore: ') + e.message + '. Riprova quando torna la rete.')]); }); return; }
+  if (!S.an) { fill(box, [sagome(2)]); caricaOperazioni(false).then(() => { if (S.view === 'carte') renderCarte(); }).catch(e => { if (S.view === 'carte') fill(box, [el('div', { class: 'tessera home-vuota' }, (e instanceof NetError ? 'Sei offline: ' : 'Errore: ') + e.message + '. Riprova quando torna la rete.')]); }); return; }
   const tutte = controlliAperti(), lista = tutte.filter(x => !S.carte.saltate.has(x.v.key));
   const testa = el('div', { class: 'intestazione' }, el('button', { type: 'button', class: 'tasto-tondo', 'aria-label': 'Indietro', onclick: indietro }, svgIco(indietroSvg)),
     el('div', { class: 'intestazione__testi' }, el('div', { class: 'etichetta' }, lista.length ? '1 di ' + lista.length : 'Finito'), el('h1', null, 'Controlli')),
@@ -2379,7 +2545,7 @@ function renderConto() {
   const c = S.conto;
   const testa = el('div', { class: 'intestazione' }, el('button', { type: 'button', class: 'tasto-tondo', 'aria-label': 'Indietro', onclick: indietro }, svgIco(indietroSvg)),
     el('div', { class: 'intestazione__testi' }, el('div', { class: 'etichetta' }, 'Conto'), el('h1', null, c || 'Conto')));
-  if (!S.an) { fill(box, [testa, el('div', { class: 'tessera home-vuota' }, 'Caricamento…')]); caricaOperazioni(false).then(() => { if (S.view === 'conto') renderConto(); }).catch(e => { if (S.view === 'conto') fill(box, [el('div', { class: 'tessera home-vuota' }, (e instanceof NetError ? 'Sei offline: ' : 'Errore: ') + e.message + '. Riprova quando torna la rete.')]); }); return; }
+  if (!S.an) { fill(box, [testa, sagome(2)]); caricaOperazioni(false).then(() => { if (S.view === 'conto') renderConto(); }).catch(e => { if (S.view === 'conto') fill(box, [el('div', { class: 'tessera home-vuota' }, (e instanceof NetError ? 'Sei offline: ' : 'Errore: ') + e.message + '. Riprova quando torna la rete.')]); }); return; }
   if (!S.cc && !S.contoCcChiesto) { S.contoCcChiesto = true; api('conti').then(r => { S.cc = Object.assign(r, { ts: Date.now() }); store.set('cc', S.cc); if (S.view === 'conto') renderConto(); }).catch(() => {}); }
   const i = Math.max(0, (S.an.conti || []).indexOf(c));
   const ini = (S.an.imp && S.an.imp.saldo_iniziale) || {}, mine = anOps().filter(o => o.conto === c);
@@ -2390,7 +2556,7 @@ function renderConto() {
   const iban = cc && cc.iban ? cc.iban.replace(/\s/g, '') : '';
   parti.push(el('section', { class: 'tessera conto-saldo' },
     el('div', { class: 'fila', style: 'flex-wrap:nowrap;gap:14px' }, el('span', { class: 'conto-saldo__ico' }, icoConto(c, i)),
-      el('div', null, el('div', { class: 'etichetta' }, 'Saldo calcolato'), el('div', { class: 'cifra cifra--grande' }, eur(saldo)))),
+      el('div', null, el('div', { class: 'etichetta' }, 'Saldo calcolato'), el('div', { class: 'cifra cifra--grande' }, numeroConta('conto-' + c, saldo, eur)))),
     iban ? el('div', { class: 'tessera--incavo conto-iban' }, el('span', null, iban.replace(/(.{4})/g, '$1 ').trim()),
       el('button', { type: 'button', class: 'bottone-piccolo bottone-piccolo--blu', onclick: async () => { try { await navigator.clipboard.writeText(iban); toast('IBAN copiato'); } catch (e) { toast('Copia non riuscita', true); } } }, 'Copia')) : null));
   // controllo con la banca (non viene salvato)
@@ -2455,7 +2621,7 @@ function renderConto() {
 function tesseraNetto(s, T, beni, totBeni) {
   const n = s.date.length, liq = s.liq ? s.liq[n - 1] : 0, port = s.port ? s.port[n - 1] : 0, att = s.tot[n - 1] + totBeni, netto = att - T.debito;
   const parti = [el('div', { class: 'tessera__testa' }, el('span', { class: 'etichetta' }, 'Patrimonio netto'), el('button', { type: 'button', class: 'link', onclick: () => { S.patBeni = !S.patBeni; renderPatrimonio(); } }, S.patBeni ? 'Fatto' : (beni.length ? 'Modifica beni' : '+ Casa, auto…'))),
-    el('div', { class: 'cifra cifra--grande' }, eur0(netto)),
+    el('div', { class: 'cifra cifra--grande' }, numeroConta('pat-netto', netto, eur0)),
     el('div', { class: 'pat-divisione', style: 'margin-top:10px' }, el('span', { style: 'flex:' + Math.max(0, liq) + ';background:var(--giallo)' }), el('span', { style: 'flex:' + Math.max(0, port) + ';background:var(--teal)' }), totBeni ? el('span', { style: 'flex:' + totBeni + ';background:var(--viola)' }) : null),
     el('div', { class: 'pat-netto-leg' }, el('span', null, el('i', { style: 'color:var(--giallo)' }, '■'), ' Conti', el('b', null, eur0(liq))), el('span', null, el('i', { style: 'color:var(--teal)' }, '■'), ' Investimenti', el('b', null, eur0(port))),
       beni.map(b => el('span', null, el('i', { style: 'color:var(--viola)' }, '■'), ' ' + b.nome, el('b', null, eur0(Number(b.valore) || 0)))))];
@@ -2478,7 +2644,7 @@ function renderPatrimonio() {
   const box = $('pat'); if (!box) return;
   const s = patSeries();
   const parti = [el('div', { class: 'intestazione' }, el('div', { class: 'intestazione__testi' }, el('h1', null, 'Patrimonio'))), el('div', { id: 'patWarn' })];
-  if (!S.stats) { parti.push(el('div', { class: 'tessera home-vuota' }, 'Caricamento dei dati…')); fill(box, parti); return; }
+  if (!S.stats) { parti.push(sagome(3)); fill(box, parti); return; }
   if (!s || !s.tot) parti.push(el('div', { class: 'tessera home-vuota' }, 'Nessun dato patrimonio: controlla la vista VW_Andamento_Patrimonio in BigQuery'));
   else {
     const n = s.date.length, from = S.patRange ? Math.max(0, n - S.patRange) : 0;
@@ -2486,7 +2652,7 @@ function renderPatrimonio() {
     const etichette = s.date.slice(from).map(d => { const [y, m] = d.split('-'); return MESI[Number(m) - 1] + ' ' + y.slice(2); });
     parti.push(el('section', { class: 'tessera' },
       el('span', { class: 'etichetta' }, 'Patrimonio totale'),
-      el('div', { class: 'cifra cifra--grande' }, eur0(tot)),
+      el('div', { class: 'cifra cifra--grande' }, numeroConta('pat-tot', tot, eur0)),
       tot12 !== null ? el('div', { class: 'fila', style: 'margin:4px 0 10px' },
         el('span', { class: 'pillola pillola--' + (tot >= tot12 ? 'verde' : 'rosso') }, (tot >= tot12 ? '↑ ' : '↓ ') + eur0(Math.abs(tot - tot12)) + ' in 12 mesi'),
         tot12 ? el('span', { class: 'pillola' }, pct((tot - tot12) / tot12 * 100, 1)) : null) : null,
@@ -2644,7 +2810,7 @@ function renderFinLista() {
   if (T.l.length) {
     const restituito = T.originario ? 1 - T.debito / T.originario : 0;
     const anno = T.l.reduce((t, x) => t + x.C.righe.slice(x.C.pagate, x.C.pagate + 12).reduce((s, r) => s + r.c, 0), 0);
-    parti.push(el('section', { class: 'tessera' }, el('div', { class: 'etichetta' }, 'Debito residuo'), el('div', { class: 'cifra cifra--grande' }, eur0(T.debito)),
+    parti.push(el('section', { class: 'tessera' }, el('div', { class: 'etichetta' }, 'Debito residuo'), el('div', { class: 'cifra cifra--grande' }, numeroConta('fin-debito', T.debito, eur0)),
       el('div', { class: 'fila', style: 'margin:4px 0 10px' }, el('span', { class: 'pillola pillola--verde' }, '↓ ' + eur0(anno) + ' nei prossimi 12 mesi'), el('span', { class: 'pillola' }, 'restituito ' + Math.round(restituito * 100) + '%')),
       el('div', { class: 'barra barra--alta barra--teal' }, el('span', { style: 'width:' + (restituito * 100).toFixed(1) + '%' })),
       el('div', { class: 'fila', style: 'justify-content:space-between;margin-top:10px;flex-wrap:nowrap' },
@@ -2670,7 +2836,7 @@ function renderFinDettaglio(f) {
   const box = $('fin'); const C = finCalcola(f), fr = C.pagate / C.n, nx = C.prossima;
   const parti = [finTesta(FIN_TIPI[f.tipo] || 'Finanziamento', f.nome, el('button', { type: 'button', class: 'tasto-testo', onclick: () => { S.finModifica = f.id; go('fin-nuovo'); } }, 'Modifica'))];
   parti.push(el('section', { class: 'tessera' },
-    el('div', { class: 'fila', style: 'flex-wrap:nowrap;gap:14px' }, finIco(f.tipo, 46), el('div', null, el('div', { class: 'etichetta' }, C.finito ? 'Finito' : 'Da restituire'), el('div', { class: 'cifra cifra--grande' }, eur(C.residuo)))),
+    el('div', { class: 'fila', style: 'flex-wrap:nowrap;gap:14px' }, finIco(f.tipo, 46), el('div', null, el('div', { class: 'etichetta' }, C.finito ? 'Finito' : 'Da restituire'), el('div', { class: 'cifra cifra--grande' }, numeroConta('fin-' + f.id, C.residuo, eur)))),
     el('div', { class: 'barra barra--alta barra--teal', style: 'margin-top:12px' }, el('span', { style: 'width:' + (fr * 100).toFixed(1) + '%' })),
     el('div', { class: 'scala' }, el('span', null, C.pagate + ' di ' + C.n + ' rate pagate'), el('span', null, 'ultima rata ' + finMese(C.fine))),
     el('div', { class: 'fila', style: 'margin-top:10px' }, el('span', { class: 'pillola' }, eur0(C.P) + ' · TAN ' + String(C.tan).replace('.', ',') + '%'),
@@ -2799,7 +2965,7 @@ function renderFinNuovo() {
   const elimina = () => {
     const l = finLista(), tolto = l.find(x => x.id === esistente.id);
     finSalva(l.filter(x => x.id !== esistente.id)); S.finBozza = null; go('fin', true);
-    mostraAvviso('Finanziamento eliminato', 'Annulla', () => { finSalva(finLista().concat(tolto)); nascondiAvviso(); renderFin(); });
+    mostraAvviso('Finanziamento eliminato', 'Annulla', () => { finSalva(finLista().concat(tolto)); nascondiAvviso(); renderFin(); }, 5000);
     clearTimeout(S.finAvvisoT); S.finAvvisoT = setTimeout(nascondiAvviso, 5000);
   };
   fill(box, [finTesta('', esistente ? 'Modifica finanziamento' : 'Nuovo finanziamento'), tipi,
@@ -3166,7 +3332,7 @@ S.catUi = { q: '', filter: 'all', sort: 'nome', closed: {} };
 let catLoading = false;
 async function loadCategorie(force) {
   if (S.cat) renderCategorie();
-  else fill($('catList'), [el('div', { class: 'skeleton' })]);
+  else fill($('catList'), [sagome()]);
   if (catLoading || (!force && S.cat && Date.now() - (S.cat.ts || 0) < 5 * 60e3)) return;
   catLoading = true;
   $('btnRefresh').classList.add('spin');
@@ -3369,7 +3535,7 @@ $('catAddGo').onclick = async () => {
 S.cc = store.get('cc', null);
 let ccLoading = false;
 async function loadConti(force, manual) {
-  if (S.cc) renderConti2(); else fill($('ccList'), [el('div', { class: 'skeleton' })]);
+  if (S.cc) renderConti2(); else fill($('ccList'), [sagome()]);
   if (ccLoading || !force) return;
   ccLoading = true; $('btnRefresh').classList.add('spin');
   try {
@@ -3431,7 +3597,7 @@ S.gc = store.get('gc', null);
 S.gcUi = { periodo: 'last12', tol: 7 };
 let gcLoading = false;
 async function loadGc(force, manual) {
-  if (S.gc) renderGc(); else fill($('gcPairs'), [el('div', { class: 'skeleton' })]);
+  if (S.gc) renderGc(); else fill($('gcPairs'), [sagome()]);
   if (gcLoading || !force) return;
   gcLoading = true; $('btnRefresh').classList.add('spin');
   try {
@@ -3555,7 +3721,7 @@ S.st1 = store.get('st1', null);
 S.st1Ui = { q: '', isin: 'all', limite: 60, nuovi: [] };
 let st1Loading = false;
 async function loadSt1(force, manual) {
-  if (S.st1) renderSt1(); else fill($('st1List'), [el('div', { class: 'skeleton' })]);
+  if (S.st1) renderSt1(); else fill($('st1List'), [sagome()]);
   if (st1Loading || (!force && S.st1 && Date.now() - (S.st1.ts || 0) < 2 * 60e3)) return;
   st1Loading = true; $('btnRefresh').classList.add('spin');
   try {
@@ -3740,7 +3906,7 @@ S.st2 = store.get('st2', null);
 S.st2Ui = { filter: 'all' };
 let st2Loading = false;
 async function loadSt2(force, manual) {
-  if (S.st2) renderSt2(); else fill($('st2List'), [el('div', { class: 'skeleton' })]);
+  if (S.st2) renderSt2(); else fill($('st2List'), [sagome()]);
   if (st2Loading || !force) return;
   st2Loading = true; $('btnRefresh').classList.add('spin');
   try {
@@ -3824,7 +3990,7 @@ function caricaOperazioni(forza) {
 }
 
 async function loadAn(force, manual) {
-  if (S.an) renderAn(); else { fill($('anFiltri'), []); fill($('anBody'), [el('div', { class: 'skeleton' })]); }
+  if (S.an) renderAn(); else { fill($('anFiltri'), []); fill($('anBody'), [sagome()]); }
   if (anLoading || (!force && S.an && Date.now() - (S.an.ts || 0) < 3 * 60e3)) return;
   anLoading = true; $('btnRefresh').classList.add('spin');
   try {
@@ -4348,7 +4514,7 @@ function anBudget() {
         el('div', { style: 'flex:1;min-width:0' },
           el('div', { class: 'fila', style: 'justify-content:space-between;flex-wrap:nowrap' }, el('span', { class: 'voce__titolo', style: 'font-size:14.5px;font-weight:900' }, p),
             el('span', { style: 'font-size:14px;font-weight:900' + (oltre ? ';color:var(--rosso-testo)' : '') }, has ? Math.round(sp) + ' / ' + Math.round(b) + ' €' : eur0(sp))),
-          has ? el('div', { class: 'barra barra--' + (perc > 100 ? 'rosso' : perc >= 80 ? 'giallo' : 'verde'), style: 'margin:7px 0 5px;height:10px' }, el('span', { style: 'width:' + Math.min(100, perc).toFixed(1) + '%' })) : null,
+          has ? el('div', { class: 'barra barra--' + (perc > 100 ? 'rosso' : perc >= 80 ? 'giallo' : 'verde'), style: 'margin:7px 0 5px;height:10px' }, barraSpan(perc)) : null,
           el('div', { class: 'fila', style: 'justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--muto)' },
             el('span', null, 'media 6 mesi ' + eur0(media6[p] || 0)), el('span', null, !has ? 'nessun budget' : oltre ? 'oltre di ' + eur0(sp - b) : 'restano ' + eur0(b - sp))),
           inp)));
@@ -4489,7 +4655,7 @@ S.rendUi = { range: 0 };
 let rendLoading = false;
 
 async function loadRend(force, manual) {
-  if (S.rend) renderRend(); else fill($('rendBody'), [el('div', { class: 'skeleton' })]);
+  if (S.rend) renderRend(); else fill($('rendBody'), [sagome()]);
   if (rendLoading || (!force && S.rend && Date.now() - (S.rend.ts || 0) < 5 * 60e3 && S.an)) return;
   rendLoading = true; $('btnRefresh').classList.add('spin');
   try {
@@ -4677,7 +4843,7 @@ let sdLoading = false;
 S.sdUi = { aperti: {}, mostraIgnorati: false, mostraConfermati: false };
 
 async function loadSalute(force, manual) {
-  if (S.an) renderSalute(); else fill($('sdBody'), [el('div', { class: 'skeleton' })]);
+  if (S.an) renderSalute(); else fill($('sdBody'), [sagome()]);
   const fresco = x => x && Date.now() - (x.ts || 0) < 3 * 60e3;
   if (sdLoading || (!force && fresco(S.an) && S.st1 && S.rend)) return;
   sdLoading = true; $('btnRefresh').classList.add('spin');
@@ -5170,7 +5336,7 @@ S.cerUi = { q: '', periodo: 'tutto', dal: '', al: '', conto: 'tutti', cat: 'tutt
 let cerLoading = false, cerTimer = null;
 
 async function loadCerca(force, manual) {
-  if (S.an) renderCerca(); else fill($('cerBody'), [el('div', { class: 'skeleton' })]);
+  if (S.an) renderCerca(); else fill($('cerBody'), [sagome()]);
   if (cerLoading || (!force && S.an && Date.now() - (S.an.ts || 0) < 3 * 60e3)) return;
   cerLoading = true; $('btnRefresh').classList.add('spin');
   try {
@@ -5323,6 +5489,13 @@ const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
 function temaEffettivo() { const t = store.get('theme', 'auto'); return t === 'auto' ? (mqDark.matches ? 'dark' : 'light') : t; }
 function applyTheme(t, salva) {
   if (salva) store.set('theme', t);
+  // 10/12/2026: scelto dall'utente, il tema cambia con una dissolvenza incrociata di 200 ms (dove ci sono le View Transitions)
+  if (salva && document.startViewTransition && !document.hidden && !applyTheme.dentro) { // è una dissolvenza: resta anche con "Riduci movimento"
+    const r = document.documentElement; r.dataset.vt = 'tema';
+    const vt = document.startViewTransition(() => { applyTheme.dentro = true; try { applyTheme(t, false); } finally { applyTheme.dentro = false; } });
+    vt.finished.finally(() => { delete r.dataset.vt; });
+    return;
+  }
   if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
   else document.documentElement.removeAttribute('data-theme');
   $('themeColor').setAttribute('content', temaEffettivo() === 'dark' ? '#141416' : '#f2f1ec');

@@ -1,0 +1,136 @@
+/* 10/12/2026: animazioni dell'app (documento "Animazioni per Finanze: dove e come").
+   Un'animazione entra solo se dice da dove arriva una schermata, conferma un'azione, mostra che un numero è cambiato
+   o accorcia l'attesa. Solo transform e opacity (e clip-path per le barre), una sola curva: var(--curva).
+   Con "Riduci movimento" restano solo dissolvenze brevi (in fondo al file). */
+
+/* ---------- 1. Pressione: la tessera scende come un tasto ---------- */
+.bottone,.bottone-piccolo,.chip,.tasto,.tasto-tondo,.selettore,.avatar,.carta-tasto,a.tessera,button.tessera,.strumento,.segmenti button{
+  transition:transform var(--dur-tocco) var(--curva),box-shadow var(--dur-tocco) var(--curva),background-color var(--dur-breve),border-color var(--dur-breve)}
+:is(a.tessera,button.tessera,.strumento):active{transform:translateY(3px);box-shadow:0 2px 0 var(--bordo)}
+.tasto-tondo:active,.selettore:active{transform:translateY(2px);box-shadow:0 1px 0 var(--bordo)}
+.avatar:active{transform:translateY(2px);box-shadow:0 1px 0 var(--viola-bordo)}
+.bottone-piccolo:active{box-shadow:0 1px 0 var(--verde-bordo)}
+
+/* ---------- 3. Salvataggio: il pulsante diventa una spunta, la nuova riga apre lo spazio ---------- */
+.bottone--fatto,.bottone--fatto:disabled{background:var(--verde)!important;box-shadow:0 5px 0 var(--verde-bordo)!important;color:var(--verde-inchiostro)!important;opacity:1!important}
+.bottone--fatto svg{display:block}
+.bottone--fatto svg{animation:spunta-entra var(--dur-breve) var(--curva) both}
+.bottone--fatto svg path{stroke-dasharray:24;stroke-dashoffset:24;animation:tratto 180ms var(--curva) 40ms forwards}
+@keyframes spunta-entra{from{opacity:0;transform:scale(.6)}}
+@keyframes tratto{to{stroke-dashoffset:0}}
+.voce--entra,.scorri.voce--entra{animation:apri-spazio var(--dur-media) var(--curva) both;overflow:hidden}
+@keyframes apri-spazio{from{max-height:0;opacity:0}to{max-height:90px;opacity:1}}
+
+/* ---------- 4. Numeri che contano: niente salti di larghezza ---------- */
+[data-conta]{font-variant-numeric:tabular-nums}
+
+/* ---------- 5. Barre: si riempiono la prima volta, la parte oltre il tetto arriva per ultima in rosso ---------- */
+.barra>span.barra-entra{animation:riempi var(--dur-lunga) var(--curva) both}
+@keyframes riempi{from{clip-path:inset(0 100% 0 0 round 999px)}to{clip-path:inset(0 0 0 0 round 999px)}}
+.barra>span.oltre{background:linear-gradient(90deg,var(--giallo) 0 var(--tetto),var(--rosso) var(--tetto))}
+
+/* ---------- 6. Fogli: sul telefono le operazioni frequenti salgono dal basso mentre il fondo si scurisce
+   (su schermo largo popup e pannello sono in ds/app.css: crescono da 0,96 o entrano da destra) ---------- */
+@media (max-width:1023px){
+  .preferiti__fondo{animation:velo var(--dur-media) var(--curva)}
+  .preferiti__lista{animation:dal-basso var(--dur-media) var(--curva) both}
+}
+
+/* ---------- 13. Toast e "Annulla": entrano dal basso, escono sfumando, il tempo per annullare si svuota ---------- */
+.avviso:not(.hidden){animation:sale var(--dur-media) var(--curva) both;overflow:hidden}
+.avviso.avviso--esce{animation:sfuma var(--dur-breve) var(--curva) both}
+.avviso::after{content:"";position:absolute;left:12px;right:12px;bottom:4px;height:3px;border-radius:2px;background:currentColor;opacity:.22;transform-origin:left;transform:scaleX(0)}
+.avviso.avviso--tempo::after{animation:tempo var(--durata,5s) linear both}
+@keyframes sale{from{opacity:0;transform:translateY(12px)}}
+@keyframes sfuma{to{opacity:0}}
+@keyframes tempo{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.toast{transition:transform var(--dur-media) var(--curva),opacity var(--dur-media) var(--curva);opacity:0}
+.toast.show{opacity:1}
+
+/* ---------- 2. Cambio di schermata ----------
+   Le pagine interne entrano da destra di 16 px; tornando indietro la pagina di prima rientra da sinistra
+   (lo stesso movimento del contenuto dei popup, dentro-avanti/dentro-indietro); le schede della barra solo dissolvenza;
+   sul telefono Nuova operazione, Profilo e chiusura del mese salgono dal basso. Chiudendo un popup la sua copia
+   sfuma rimpicciolendo mentre il velo si schiarisce. */
+.view.entra-avanti{animation:da-destra var(--dur-media) var(--curva)}
+.view.entra-indietro{animation:da-sinistra var(--dur-media) var(--curva)}
+.view.entra-scheda{animation:appare var(--dur-breve) ease-out}
+.view.entra-sale{animation:dal-basso var(--dur-media) var(--curva)}
+@media (min-width:1024px){
+  .view.foglio.foglio--esce{pointer-events:none;animation:popup-esce var(--dur-breve) var(--curva) forwards}
+  .view.foglio.foglio--esce[data-foglio="pannello"]{animation-name:pannello-esce}
+  .foglio-velo.foglio--esce{display:block;position:fixed;inset:0;z-index:40;background:rgba(18,17,15,.55);pointer-events:none;animation:sfuma var(--dur-breve) var(--curva) forwards}
+}
+@keyframes popup-esce{to{opacity:0;transform:translate(-50%,-50%) scale(.96)}}
+@keyframes pannello-esce{to{opacity:0;transform:translateX(16px)}}
+/* 14. cambio tema: dissolvenza incrociata (View Transitions; dove mancano il cambio resta secco) */
+:root[data-vt="tema"]::view-transition-old(root),:root[data-vt="tema"]::view-transition-new(root){animation-duration:200ms;animation-timing-function:ease}
+@keyframes appare{from{opacity:0}}
+@keyframes da-destra{from{opacity:0;transform:translateX(16px)}}
+@keyframes da-sinistra{from{opacity:0;transform:translateX(-16px)}}
+@keyframes dal-basso{from{opacity:0;transform:translateY(16px)}}
+
+/* ---------- 7. Tastierino: la cifra nuova sale di 6 px, il tasto premuto si accende ---------- */
+.cifra-nuova{display:inline-block;animation:cifra var(--dur-breve) var(--curva) both}
+@keyframes cifra{from{opacity:0;transform:translateY(6px)}}
+.tasto.tasto--acceso{animation:acceso 240ms ease-out both}
+@keyframes acceso{0%,33%{background:var(--traccia)}}
+
+/* ---------- 8. Scorri per eliminare: cestino sotto, la riga si chiude in altezza ---------- */
+.scorri__fondo{gap:6px}
+.scorri:not(.scorri--attivo){background:transparent} /* niente filo rosso sugli angoli quando la riga è ferma */
+.scorri__fondo svg{width:18px;height:18px}
+.scorri.scorri--chiude{animation:chiudi-spazio 200ms var(--curva) forwards;overflow:hidden}
+@keyframes chiudi-spazio{from{max-height:90px}to{max-height:0;opacity:.4}}
+
+/* ---------- 11. Campi: lo scuotimento solo la prima volta, il bordo verde sfuma ---------- */
+.f,.input,.campo input{transition:box-shadow var(--dur-breve) ease-out}
+.f--scuoti{animation:scuoti 240ms ease-in-out}
+@keyframes scuoti{20%{transform:translateX(-3px)}40%{transform:translateX(3px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+
+/* ---------- 9. Grafici in SVG: alla prima apparizione le barre crescono dalla base e le linee si disegnano ---------- */
+.grafico--entra rect{transform-box:fill-box;transform-origin:50% 100%;animation:cresce 500ms var(--curva) both}
+.grafico--entra rect.giu{transform-origin:50% 0}
+.grafico--entra .disegna{stroke-dasharray:1 1;stroke-dashoffset:1;animation:disegna 500ms var(--curva) forwards}
+.grafico--entra :is(polygon,circle,line,polyline:not(.disegna)){animation:appare 500ms ease-out both}
+canvas.grafico--svela{animation:svela 500ms var(--curva) both}
+@keyframes svela{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes cresce{from{transform:scaleY(0)}}
+@keyframes disegna{to{stroke-dashoffset:0}}
+
+/* ---------- 10. Sagome di caricamento al posto degli spinner ---------- */
+.sagome{display:flex;flex-direction:column;gap:14px}
+.sagoma{border-radius:18px;background:var(--tessera);box-shadow:0 5px 0 var(--bordo);padding:16px;display:flex;flex-direction:column;gap:10px}
+.sagoma i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--incavo) 30%,var(--traccia) 50%,var(--incavo) 70%);background-size:300% 100%;animation:riflesso 1.2s linear infinite}
+.sagoma i:nth-child(1){width:38%}.sagoma i:nth-child(2){width:62%;height:26px}.sagoma i:nth-child(3){width:88%}
+@keyframes riflesso{from{background-position:100% 0}to{background-position:0 0}}
+
+/* ---------- 12. Chiusura del mese: la spunta si disegna, il !! cresce con pochi coriandoli ---------- */
+.spunta svg path{stroke-dasharray:24;stroke-dashoffset:0}
+.spunta--disegna{animation:spunta-entra var(--dur-breve) var(--curva) both}
+.spunta--disegna svg path{stroke-dashoffset:24;animation:tratto 260ms var(--curva) 80ms forwards}
+.festa{position:relative}
+.festa .distintivo{animation:distintivo 360ms var(--curva) 80ms both}
+@keyframes distintivo{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+.coriandoli{position:absolute;left:50%;top:36px;width:0;height:0;pointer-events:none}
+.coriandoli i{position:absolute;width:7px;height:11px;border-radius:2px;opacity:0;animation:coriandolo 900ms cubic-bezier(.2,.7,.4,1) 160ms forwards}
+@keyframes coriandolo{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r))}}
+
+/* ---------- Riduci movimento: solo dissolvenze brevi ---------- */
+@media (prefers-reduced-motion:reduce){
+  :is(a.tessera,button.tessera,.strumento,.bottone,.bottone-piccolo,.chip,.tasto,.tasto-tondo,.selettore,.avatar,.carta-tasto):active{transform:none}
+  .avviso:not(.hidden){animation-name:appare}
+  .avviso.avviso--tempo::after{animation:none;transform:scaleX(0)}
+  .toast{transition:opacity var(--dur-breve)}
+  .barra>span.barra-entra,.grafico--entra *,canvas.grafico--svela{animation:none!important}
+  .grafico--entra .disegna{stroke-dasharray:none}
+  .voce--entra,.scorri.voce--entra{animation:appare var(--dur-breve) both}
+  .scorri.scorri--chiude{animation:sfuma var(--dur-breve) forwards}
+  .cifra-nuova,.f--scuoti,.festa .distintivo,.spunta--disegna,.bottone--fatto svg{animation:none}
+  .spunta--disegna svg path,.bottone--fatto svg path{animation:none;stroke-dashoffset:0}
+  .coriandoli{display:none}
+  .sagoma i{animation:none}
+  .preferiti__lista{animation-name:appare!important}
+  .view.entra-avanti,.view.entra-indietro,.view.entra-sale{animation-name:appare}
+  .view.foglio.foglio--esce{animation-name:sfuma!important}
+}

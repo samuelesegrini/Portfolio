@@ -56,6 +56,12 @@
   }
 }
 
+/* ---------- Token: movimento (10/12/2026, documento "Animazioni per Finanze") ----------
+   una sola curva per tutta l'app; durate brevi per i tocchi, medie per schermate e fogli.
+   Con "Riduci movimento" le durate si accorciano e restano solo le dissolvenze (vedi ds/moto.css). */
+:root{--dur-tocco:90ms;--dur-breve:160ms;--dur-media:240ms;--dur-lunga:400ms;--dur-numero:600ms;--curva:cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){:root{--dur-tocco:0ms;--dur-breve:120ms;--dur-media:120ms;--dur-lunga:120ms;--dur-numero:0ms}}
+
 /* ---------- Base ---------- */
 .ds,.ds *{box-sizing:border-box}
 .ds{margin:0;background:var(--fondo);color:var(--testo);font-family:Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
