@@ -16,7 +16,7 @@ jobs:
       - name: Librerie in vendor/ non modificate
         run: cd vendor && sha256sum -c SHA256SUMS
       - name: Sintassi JavaScript
-        run: for f in app.js archivio.js sw.js scripts/*.mjs; do node --check "$f"; done
+        run: for f in app.js archivio.js archivio-web.js sw.js scripts/*.mjs; do node --check "$f"; done
       - name: Prove dei calcoli
         run: node --test 'prove/*.test.mjs'
       - name: File per l'app (dist/)

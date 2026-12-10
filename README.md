@@ -153,8 +153,14 @@ Nell'app i dati non stanno in localStorage ma in `archivio.json`, nella cartella
 (`src-tauri/src/archivio.rs`). La chiave dei dati è casuale e si sblocca con la stessa password dell'accesso
 (Argon2id) oppure, su Android, con l'impronta: in quel caso è protetta da una chiave dell'Android Keystore
 che il telefono usa solo dopo il riconoscimento (plugin ufficiale `biometric`). Il blocco dopo 5 minuti toglie la chiave
-dalla memoria. `archivio.js` apre l'archivio prima di caricare `app.js`; sul sito non viene usato.
+dalla memoria. `archivio.js` apre l'archivio prima di caricare `app.js`.
 Prove: `cd src-tauri && cargo test`.
+
+### Dati cifrati anche sul sito (10/12/2026)
+Sul sito i dati stanno in localStorage alla voce `fin_archivio`, cifrati con AES-256-GCM (`archivio-web.js`, stessi comandi
+dell'archivio dell'app). La chiave dei dati è casuale e si sblocca con la password dell'accesso (PBKDF2-SHA256, 600.000 passaggi).
+Al primo accesso dopo l'aggiornamento i dati che erano in chiaro passano nell'archivio e vengono cancellati.
+In chiaro restano solo tema e palette. Sul sito l'impronta non sblocca più i dati: serve la password.
 
 ## Prove e controlli automatici (09/12/2026)
 - `npm run prove` – calcoli che toccano i soldi (importi, estratti conto, XIRR), con `app.js` caricato fuori dal browser (`prove/`)

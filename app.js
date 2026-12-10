@@ -9,7 +9,10 @@ const MESI_LUNGHI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno
 // prima di questo file; qui restano in memoria e ogni modifica viene risalvata (cifrata) poco dopo.
 // Solo tema e palette restano in localStorage: servono prima dello sblocco per non avere il lampo di colore.
 const NELL_APP = !!window.__TAURI__;
-const invoke = NELL_APP ? window.__TAURI__.core.invoke : null;
+// 10/12/2026: anche sul sito i dati stanno in un archivio cifrato (archivio-web.js), con gli stessi comandi
+const invoke = NELL_APP ? window.__TAURI__.core.invoke : window.archivioWeb ? window.archivioWeb.invoke : null;
+const SITO_CIFRATO = !NELL_APP && !!invoke;
+const archivioInUso = () => NELL_APP || (SITO_CIFRATO && !!window.archivioAperto);
 const memoria = window.archivioDati || {};
 let salvaTimer = null;
 // 10/12/2026 (sicurezza): il sito non si apre dentro la pagina di un altro sito (clickjacking).
@@ -29,7 +32,8 @@ function salvaArchivio(subito) {
   salvaTimer = setTimeout(salva, 300);
   return Promise.resolve();
 }
-const inArchivio = k => NELL_APP && k !== 'theme' && k !== 'palette';
+// sul sito, finché l'archivio non esiste (primo avvio, modalità prova) i dati restano in localStorage come prima
+const inArchivio = k => archivioInUso() && k !== 'theme' && k !== 'palette';
 const store = {
   get(k, def) {
     if (inArchivio(k)) { try { return memoria[k] === undefined ? def : JSON.parse(memoria[k]); } catch (e) { return def; } }
@@ -430,7 +434,7 @@ $('cfgSave').onclick = async () => {
   const url = $('cfgUrl').value.trim(), key = $('cfgKey').value.trim();
   // svuotare i due campi scollega l'app, ma solo se era collegata: al primo avvio mostro cosa manca (10/12/2026)
   if (!url && !key && store.get('cfg', null)) {
-    if (NELL_APP) { await invoke('archivio_elimina'); location.reload(); return; } // nell'app: via tutto l'archivio
+    if (archivioInUso()) { await invoke('archivio_elimina'); location.reload(); return; } // via tutto l'archivio cifrato
     ['cfg', 'init', 'stats', 'queue', 'tok', 'auth'].forEach(store.del); location.reload(); return;
   }
   if (!verificaCampi('cfgUrl', 'cfgKey')) { $('cfgMsg').textContent = ''; return; }
@@ -5092,6 +5096,7 @@ const accLocale = () => store.get('auth', null); // { utente, sale, verif, bio, 
 
 async function bioDisponibile() {
   if (NELL_APP) { try { return await invoke('impronta_disponibile'); } catch (e) { return false; } } // impronta di Android, non WebAuthn
+  if (SITO_CIFRATO) return false; // 10/12/2026: sul sito i dati si aprono solo con la password (l'impronta del browser non dà una chiave)
   try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { return false; }
 }
 
@@ -5142,7 +5147,7 @@ function sblocca() {
 function blocca() {
   if (!accLocale()) return; // accesso non configurato su questo dispositivo
   // nell'app: salvo, tolgo la chiave dalla memoria e riparto da archivio.js (password o impronta)
-  if (NELL_APP && window.archivioAperto) { salvaArchivio(true).then(() => invoke('archivio_chiudi')).then(() => location.reload()); return; }
+  if (invoke && window.archivioAperto) { salvaArchivio(true).then(() => invoke('archivio_chiudi')).then(() => location.reload()); return; }
   accessoOk = false;
   mostraBlocco('accedi');
 }
@@ -5150,7 +5155,7 @@ function blocca() {
 /* --- avvio --- */
 async function avviaConAccesso() {
   if (inProva()) { $('lockUser').value = 'Prova'; S.onb = false; sblocca(); return; } // modalità prova: niente password
-  if (NELL_APP && window.archivioAperto && accLocale()) { sblocca(); return; } // la password l'ha già chiesta archivio.js
+  if (invoke && window.archivioAperto && accLocale()) { sblocca(); return; } // la password l'ha già chiesta archivio.js
   if (accLocale()) { mostraBlocco('accedi'); return; }
   try {
     const st = await api('authStato');
@@ -5217,10 +5222,21 @@ $('lockForm').onsubmit = async ev => {
 // 09/12/2026: nell'app l'archivio cifrato usa la stessa password dell'accesso. La prima volta lo crea;
 // le volte dopo lo riavvolge con la password appena verificata dallo script (anche se cambiata altrove).
 async function archivioConPassword(pwd) {
-  if (!NELL_APP) return;
+  if (!invoke) return;
   if (window.archivioAperto) { await invoke('archivio_imposta_password', { password: pwd }); return; }
+  // sito (10/12/2026): i dati che erano in chiaro in localStorage passano nell'archivio e poi vengono cancellati
+  const inChiaro = [];
+  if (SITO_CIFRATO) {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (/^fin_/.test(k) && !/^fin_(theme|palette|archivio)$/.test(k)) inChiaro.push(k);
+    }
+    inChiaro.forEach(k => { memoria[k.slice(4)] = localStorage.getItem(k); });
+    if (memoria.auth) try { const a = JSON.parse(memoria.auth); a.bio = null; memoria.auth = JSON.stringify(a); } catch (e) {}
+  }
   await invoke('archivio_crea', { password: pwd, dati: JSON.stringify(memoria) });
   window.archivioAperto = true;
+  inChiaro.forEach(k => localStorage.removeItem(k));
 }
 async function accessoRiuscito(r, utente, sale, dk) {
   store.set('tok', r.token);

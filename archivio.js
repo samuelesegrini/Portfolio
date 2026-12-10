@@ -1,10 +1,10 @@
-/* Finanze – solo nell'app Tauri (09/12/2026). Prima di caricare app.js apre l'archivio cifrato
+/* Finanze – app Tauri (09/12/2026) e, dal 10/12/2026, anche sito. Prima di caricare app.js apre l'archivio cifrato
    (password o impronta) e mette i dati in window.archivioDati: app.js li legge da lì invece che da localStorage.
-   Sul sito questo file non viene usato. */
+   Nell'app l'archivio è in Rust (archivio.rs), sul sito in archivio-web.js con gli stessi comandi. */
 'use strict';
 (function () {
   const $ = id => document.getElementById(id);
-  const invoke = window.__TAURI__.core.invoke;
+  const invoke = window.__TAURI__ ? window.__TAURI__.core.invoke : window.archivioWeb.invoke;
   const app = document.currentScript.dataset.app; // "app.js?v=N", scritto da scripts/copia-web.mjs
 
   function caricaApp(dati, aperto) {
