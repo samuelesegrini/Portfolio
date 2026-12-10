@@ -116,3 +116,24 @@ test('piano: versamento diviso verso i pesi, proiezione e rata per l\'obiettivo'
   const fine = A.proiezione(1000, r, 0.05, 120)[120];
   assert.ok(Math.abs(fine - 50000) < 1e-6, fine);
 });
+
+// 10/12/2026: scrivere in una riga
+test('una riga: importo, data, conto, categoria e descrizione', () => {
+  const ctx = { oggi: new Date(2026, 11, 10), conti: ['Conto corrente', 'Carta', 'Contanti'],
+    categorie: [{ padre: 'Ristoranti', figli: ['Cene', 'Pranzi'] }, { padre: 'Spesa', figli: ['Supermercato'] }, { padre: 'Entrate', figli: ['Stipendio'] }],
+    suggestions: [{ d: 'Spesa Esselunga', g: 'Supermercato', n: 5 }, { d: 'Pranzo', g: 'Pranzi', n: 9 }, { d: 'Cena', g: 'Cene', n: 2 }] };
+  let r = A.rapRiga('pizza 18 ristoranti', ctx);
+  assert.equal(r.importo, 18); assert.equal(r.cat, 'Pranzi'); assert.equal(r.desc, 'pizza'); assert.equal(r.giorno, null);
+  r = A.rapRiga('cena 32,50 ieri carta cene', ctx);
+  assert.equal(r.importo, 32.5); assert.equal(r.giorno, -1); assert.equal(r.conto, 'Carta'); assert.equal(r.cat, 'Cene'); assert.equal(r.desc, 'cena');
+  r = A.rapRiga('spesa esselunga 45', ctx); // descrizione già usata: resta intera
+  assert.equal(r.desc, 'spesa esselunga'); assert.equal(r.cat, null); assert.equal(r.importo, 45);
+  r = A.rapRiga('+1.250 stipendio conto corrente', ctx);
+  assert.equal(r.importo, 1250); assert.equal(r.segno, 1); assert.equal(r.conto, 'Conto corrente'); assert.equal(r.cat, 'Stipendio'); assert.equal(r.desc, 'stipendio');
+  r = A.rapRiga('caffè 1,20€ lunedì', ctx); // 10/12/2026 è giovedì: lunedì = 3 giorni fa
+  assert.equal(r.importo, 1.2); assert.equal(r.giorno, -3); assert.equal(r.desc, 'caffè');
+  r = A.rapRiga('regalo 3/12 20', ctx);
+  assert.equal(r.giorno, -7); assert.equal(r.importo, 20); assert.equal(r.desc, 'regalo');
+  r = A.rapRiga('regalo', ctx);
+  assert.equal(r.importo, null); assert.equal(r.desc, 'regalo');
+});

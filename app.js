@@ -1669,7 +1669,8 @@ document.addEventListener('keydown', e => { // tastiera fisica sul passo 1
   if (/^\d$/.test(e.key)) rapTasto(e.key);
   else if (e.key === ',' || e.key === '.') rapTasto(',');
   else if (e.key === 'Backspace') rapTasto('⌫');
-  else if (e.key === 'Enter' && rapImporto() > 0) { S.rap.passo = 2; renderRapido(); }
+  else if (e.key === 'Enter') { S.rap.riga = !(rapImporto() > 0); S.rap.passo = 2; renderRapido(); }
+  else if (/^[a-zà-ü+]$/i.test(e.key) && !(rapImporto() > 0)) { S.rap.riga = true; S.rap.testo = e.key; S.rap.passo = 2; renderRapido(); } // scrivi direttamente: si passa alla riga
   else return;
   e.preventDefault();
 });
@@ -1699,7 +1700,7 @@ function renderRapido() {
       conti.length ? chip(R.conto || 'Conto', true, () => { const i = conti.indexOf(R.conto); R.conto = conti[(i + 1) % conti.length]; renderRapido(); }) : null),
     el('div', { class: 'riempi' }),
     el('div', { class: 'tastierino' }, [...'123456789', ',', '0', '⌫'].map(k => el('button', { type: 'button', class: 'tasto' + (R.ultimo === k && moto() ? ' tasto--acceso' : ''), 'aria-label': k === '⌫' ? 'Cancella' : k === ',' ? 'Virgola' : k, onclick: () => rapTasto(k) }, k))),
-    el('button', { type: 'button', class: 'bottone', disabled: rapImporto() > 0 ? null : '', onclick: () => { R.passo = 2; renderRapido(); } }, 'Avanti')]);
+    el('button', { type: 'button', class: 'bottone', onclick: () => { R.passo = 2; R.riga = !(rapImporto() > 0); renderRapido(); } }, 'Avanti')]);
 }
 
 // suggerimenti: descrizioni già usate che contengono il testo, poi le categorie suggerite dalle parole
@@ -1714,26 +1715,117 @@ function rapSuggerimenti() {
   const cat = categorieSuggerite(R.desc).filter(x => !gia.has(x.g)).map(x => ({ g: x.g, sotto: padreOf[x.g] + ' › ' + x.g + ' · categoria suggerita', soloCat: true, punti: x.punti, quota: x.quota }));
   return usate.concat(cat).slice(0, 4);
 }
+/* 10/12/2026: scrivere tutto in una riga ("pizza 18 ristoranti ieri carta"), senza interfaccia nuova.
+   Funziona quando arrivi alla descrizione senza importo (o scrivi lettere sul tastierino da computer):
+   il numero è l'importo ("+" davanti = entrata), oggi/ieri/un giorno della settimana/3/12 la data,
+   il nome di un conto il conto, il nome di una categoria la categoria; il resto è la descrizione.
+   Niente machine learning: solo confronti con i tuoi conti, le tue categorie e le descrizioni già usate. */
+const GIORNI_SETT = ['domenica', 'lunedi', 'martedi', 'mercoledi', 'giovedi', 'venerdi', 'sabato'];
+function rapRiga(testo, ctx) {
+  const tok = String(testo || '').trim().split(/\s+/).filter(Boolean), usato = tok.map(() => false), oggi = ctx.oggi || new Date();
+  const out = { importo: null, segno: null, giorno: null, conto: null, cat: null, desc: '' };
+  const n = t => norm(t);
+  // importo: il primo numero (1.234,56 · 18,5 · 18€ · +200)
+  for (let i = 0; i < tok.length && out.importo === null; i++) {
+    const m = tok[i].match(/^([+-])?(?:€)?(\d{1,3}(?:\.\d{3})+|\d+)(?:[.,](\d{1,2}))?(?:€|eur|euro)?$/i);
+    if (!m) continue;
+    out.importo = Number(m[2].replace(/\./g, '') + (m[3] ? '.' + m[3] : ''));
+    if (m[1] === '+') out.segno = 1; else if (m[1] === '-') out.segno = -1;
+    usato[i] = true;
+    if (tok[i + 1] && /^(€|eur|euro)$/i.test(tok[i + 1])) usato[i + 1] = true;
+  }
+  // data
+  const offset = d => { const a = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate()); return Math.round((d - a) / 864e5); };
+  for (let i = 0; i < tok.length; i++) {
+    if (usato[i]) continue;
+    const t = n(tok[i]), t2 = i + 1 < tok.length ? t + ' ' + n(tok[i + 1]) : '';
+    if (t2 === 'l altro ieri' || t2 === 'altro ieri') { out.giorno = -2; usato[i] = usato[i + 1] = true; continue; }
+    if (t === 'l altroieri' || t === 'altroieri') { out.giorno = -2; usato[i] = true; continue; }
+    if (t === 'oggi' || t === 'ieri') { out.giorno = t === 'oggi' ? 0 : -1; usato[i] = true; continue; }
+    const g = GIORNI_SETT.indexOf(t);
+    if (g >= 0) { out.giorno = -((oggi.getDay() - g + 7) % 7); usato[i] = true; continue; }
+    const md = tok[i].match(/^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?$/);
+    if (md) {
+      let y = md[3] ? Number(md[3].length === 2 ? '20' + md[3] : md[3]) : oggi.getFullYear();
+      let d = new Date(y, Number(md[2]) - 1, Number(md[1]));
+      if (!md[3] && d > oggi) d = new Date(y - 1, Number(md[2]) - 1, Number(md[1]));
+      if (d.getDate() === Number(md[1]) && offset(d) <= 0) { out.giorno = offset(d); usato[i] = true; }
+    }
+  }
+  // nomi (conti, categorie): il gruppo di parole più lungo che corrisponde, tra quelle non ancora usate
+  const cerca = nomi => {
+    for (let len = 3; len >= 1; len--) for (let i = 0; i + len <= tok.length; i++) {
+      if (usato.slice(i, i + len).some(Boolean)) continue;
+      const fr = n(tok.slice(i, i + len).join(' '));
+      if (fr.length < 3) continue;
+      const trovato = nomi.find(x => n(x) === fr);
+      if (trovato) return { nome: trovato, i, len };
+    }
+    return null;
+  };
+  const c = cerca(ctx.conti || []);
+  if (c) { out.conto = c.nome; for (let k = 0; k < c.len; k++) usato[c.i + k] = true; }
+  // descrizione già usata che inizia con quello che resta: la tengo intera (la categoria la propone il suggerimento)
+  const resto = () => tok.filter((_, i) => !usato[i]).join(' ');
+  const r0 = n(resto());
+  const nota = r0.length >= 3 && (ctx.suggestions || []).some(x => x.d && n(x.d).indexOf(r0) === 0);
+  if (!nota) {
+    const figli = [], padri = {};
+    (ctx.categorie || []).forEach(cp => { padri[cp.padre] = cp.figli; cp.figli.forEach(f => figli.push(f)); });
+    let k = cerca(figli), cat = k ? k.nome : null;
+    if (!k) {
+      k = cerca(Object.keys(padri));
+      if (k) { // categoria principale: la sottocategoria che usi di più, altrimenti la prima
+        const fs = padri[k.nome] || [], uso = {};
+        (ctx.suggestions || []).forEach(x => { if (fs.indexOf(x.g) >= 0) uso[x.g] = (uso[x.g] || 0) + (x.n || 1); });
+        cat = fs.slice().sort((a, b) => (uso[b] || 0) - (uso[a] || 0))[0] || null;
+      }
+    }
+    if (k && cat) {
+      out.cat = cat;
+      const senza = tok.filter((_, i) => !usato[i] && (i < k.i || i >= k.i + k.len)).join(' ');
+      if (senza.trim()) for (let j = 0; j < k.len; j++) usato[k.i + j] = true; // se restasse vuota, il nome fa anche da descrizione
+    }
+  }
+  out.desc = resto();
+  return out;
+}
 function renderRapido2() {
   const R = S.rap, box = $('rapido');
-  const pill = (R.giorno === 0 ? 'oggi' : 'ieri') + ' · ' + R.conto;
-  const inp = el('input', { id: 'rapDesc', class: 'input', value: R.desc, autocomplete: 'off', placeholder: R.sign < 0 ? 'Es. Caffè e brioche' : 'Es. Rimborso cena', 'aria-label': 'Descrizione' });
+  if (R.riga && R.base === undefined) R.base = { giorno: R.giorno, conto: R.conto, sign: R.sign };
+  const inp = el('input', { id: 'rapDesc', class: 'input', value: R.riga ? (R.testo || '') : R.desc, autocomplete: 'off', placeholder: R.sign < 0 ? 'Es. Caffè e brioche' : 'Es. Rimborso cena', 'aria-label': 'Descrizione' });
   inp.oninput = () => {
-    R.desc = inp.value;
+    let catRiga = null;
+    if (R.riga) { // 10/12/2026: una riga sola: importo, data, conto e categoria dal testo
+      R.testo = inp.value;
+      const P = rapRiga(inp.value, { conti: (S.cfg && S.cfg.conti) || [], categorie: (S.cfg && S.cfg.categorie) || [], suggestions: (S.cfg && S.cfg.suggestions) || [] });
+      R.cifre = P.importo ? String(Math.round(P.importo * 100) / 100).replace('.', ',') : '';
+      R.sign = P.segno || R.base.sign; R.giorno = P.giorno !== null ? P.giorno : R.base.giorno; R.conto = P.conto || R.base.conto;
+      R.desc = P.desc ? P.desc[0].toUpperCase() + P.desc.slice(1) : ''; catRiga = P.cat; // come le altre descrizioni: maiuscola iniziale
+      rapAggiornaTesta();
+    } else R.desc = inp.value;
     if (R.catAuto) { R.cat = null; R.scelta = null; R.catAuto = false; } // la scelta automatica si rifà a ogni lettera
     else if (R.scelta && R.scelta.d && norm(R.scelta.d) !== norm(R.desc)) { R.scelta = null; R.cat = null; R.catManuale = false; }
+    if (catRiga && !R.catManuale && padreOf[catRiga]) { R.cat = catRiga; R.catAuto = true; }
     renderRapidoSugg();
   };
   inp.onkeydown = e => { if (e.key === 'Enter' && rapDescrizione() && R.cat) salvaRapido(); };
   fill(box, [
     rapTesta(2, () => { R.passo = 1; renderRapido(); }),
     el('section', { class: 'tessera' }, el('div', { class: 'tessera__testa', style: 'align-items:center' },
-      el('span', { class: 'cifra', style: 'font-size:30px' }, eur(rapImporto())), el('span', { class: 'pillola' }, pill))),
+      el('span', { id: 'rapImp', class: 'cifra', style: 'font-size:30px' }, (R.sign > 0 ? '+' : '') + eur(rapImporto())), el('span', { id: 'rapPill', class: 'pillola' }, rapPillola()))),
     el('label', { class: 'campo' }, el('span', { class: 'etichetta' }, R.sign < 0 ? 'Cosa hai pagato?' : 'Da dove arriva?'), inp),
     el('div', { id: 'rapSugg', class: 'rap-sugg' }),
     el('div', { id: 'rapFine', class: 'rap-fine' })]);
-  renderRapidoSugg();
-  setTimeout(() => { if (document.activeElement !== inp) inp.focus(); }, 30);
+  if (R.riga && R.testo) { inp.oninput(); inp.focus(); const l = inp.value.length; inp.setSelectionRange(l, l); } else renderRapidoSugg(); // subito: le lettere successive vanno nel campo
+  setTimeout(() => { if (document.activeElement !== inp) { inp.focus(); const l = inp.value.length; try { inp.setSelectionRange(l, l); } catch (e) { /* tipo senza cursore */ } } }, 30);
+}
+const rapPillola = () => (S.rap.giorno === 0 ? 'oggi' : S.rap.giorno === -1 ? 'ieri' : giornoBreve(rapGiorno())) + ' · ' + S.rap.conto;
+function rapAggiornaTesta() {
+  const R = S.rap, a = $('rapImp'), b = $('rapPill'), box = $('rapido');
+  if (a) a.textContent = (R.sign > 0 ? '+' : '') + eur(rapImporto());
+  if (b) b.textContent = rapPillola();
+  if (box) box.dataset.tono = R.sign < 0 ? 'arancio' : 'verde';
 }
 function renderRapidoSugg() {
   const R = S.rap, lista = rapSuggerimenti();
@@ -1747,7 +1839,7 @@ function renderRapidoSugg() {
   }
   const scegli = x => {
     R.cat = x.g; R.catManuale = true; R.catAuto = false;
-    if (x.d) { R.desc = x.d; R.scelta = x; $('rapDesc').value = x.d; if (x.c && S.cfg.conti.indexOf(x.c) >= 0) R.conto = x.c; }
+    if (x.d) { R.desc = x.d; R.scelta = x; R.riga = false; $('rapDesc').value = x.d; if (x.c && S.cfg.conti.indexOf(x.c) >= 0) R.conto = x.c; }
     renderRapido2();
   };
   const scheda = x => {
@@ -1777,7 +1869,7 @@ function renderRapidoSugg() {
   }
   const ok = rapDescrizione() && R.cat && imp > 0;
   fine.push(el('button', { type: 'button', id: 'rapSalva', class: 'bottone', disabled: ok ? null : '', onclick: salvaRapido },
-    ok ? 'Salva · ' + R.cat + ' ' + eur(imp) : rapDescrizione() ? 'Scegli una categoria' : 'Scrivi una descrizione'));
+    ok ? 'Salva · ' + R.cat + ' ' + eur(imp) : !rapDescrizione() ? 'Scrivi una descrizione' : !R.cat ? 'Scegli una categoria' : 'Manca l\'importo'));
   fine.push(el('div', { class: 'mov-nota' }, 'Vuoi cambiare data o aggiungere una nota? ', el('a', { href: '#', class: 'collegamento', onclick: e => { e.preventDefault(); compilaModulo(); go('ins'); } }, 'Tutti i campi')));
   fill($('rapFine'), fine);
 }

@@ -1,7 +1,7 @@
 /* Service worker: rende l'app installabile e apribile anche offline (i dati restano quelli salvati). */
-const CACHE = 'finanze-v85';
+const CACHE = 'finanze-v86';
 // I file con ?v=N devono avere lo stesso numero usato in index.html (aggiornarli insieme a ogni rilascio)
-const SHELL = ['./', 'index.html', 'styles.css?v=40', 'demo.js?v=3', 'app.js?v=84', 'ds/ds.css?v=2', 'ds/app.css?v=40', 'ds/moto.css?v=2', 'ds/palette.css?v=1', 'ds/icone.js?v=2', 'vendor/chart.umd.min.js', 'vendor/xlsx.mini.min.js', 'vendor/fonts/inter.woff2', 'vendor/fonts/fraunces.woff2', 'manifest.webmanifest',
+const SHELL = ['./', 'index.html', 'styles.css?v=40', 'demo.js?v=3', 'app.js?v=85', 'ds/ds.css?v=2', 'ds/app.css?v=40', 'ds/moto.css?v=2', 'ds/palette.css?v=1', 'ds/icone.js?v=2', 'vendor/chart.umd.min.js', 'vendor/xlsx.mini.min.js', 'vendor/fonts/inter.woff2', 'vendor/fonts/fraunces.woff2', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
   'icons/favicon.svg', 'icons/favicon-32.png', 'icons/apple-touch-icon.png', 'icons/icona.svg'];
 const ATTESA_RETE = 4000;
