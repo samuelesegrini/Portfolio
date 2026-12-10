@@ -565,7 +565,7 @@ body:has(#setup:not(.hidden)) .prova-barra,body:has(#lock:not(.hidden)) .prova-b
 /* 10/12/2026: investimenti, anno per anno, vendite, Tasse e Piano */
 .inv-schede .segmenti{overflow-x:auto;scrollbar-width:none}
 .inv-schede .segmenti::-webkit-scrollbar{display:none}
-@media (max-width:560px){.inv-schede .segmenti{grid-auto-columns:max-content}.inv-schede .segmenti button{padding:0 12px;font-size:14px}}
+@media (max-width:400px){.inv-schede .segmenti button{padding:0 4px;font-size:14px}}
 .rend-peso--perdita{background:var(--arancio-tenue);color:var(--arancio-testo)}
 .rend-anni td.t-verde,.rend-anni td.t-arancio,.tbl td.t-verde,.tbl td.t-arancio{font-weight:800}
 .tbl td.t-verde{color:var(--verde-testo)}.tbl td.t-arancio{color:var(--arancio-testo)}
@@ -573,16 +573,84 @@ body:has(#setup:not(.hidden)) .prova-barra,body:has(#lock:not(.hidden)) .prova-b
 .fisco-tipo .input{width:auto;flex:none;max-width:52%;height:40px;font-size:13px}
 .tasse-nuova .input{flex:1}.tasse-nuova .input:first-child{flex:0 0 84px}
 .tasse-nuova .bottone{width:auto;flex:none;height:46px;padding:0 16px;font-size:15px;box-shadow:0 4px 0 var(--verde-bordo)}
-.piano-riga{align-items:center;gap:10px}
 .piano-barra{position:relative;height:6px;border-radius:3px;background:var(--traccia);margin-top:6px}
 .piano-barra span{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--teal)}
 .piano-barra i{position:absolute;top:-4px;width:3px;height:14px;margin-left:-1px;border-radius:2px;background:var(--giallo)}
-.piano-obi{display:flex;align-items:center;gap:4px;flex:none;font-weight:800;color:var(--muto)}
-.piano-obi .input{width:64px;height:40px;text-align:right;padding:0 8px}
-.piano-compra{flex:none;text-align:right;min-width:64px}
-.piano-compra .etichetta{font-size:11px}
-.piano-compra b{font-variant-numeric:tabular-nums;color:var(--teal-testo)}
 .piano-somma{font-size:13px;font-weight:800;margin-top:10px}
 .piano-campi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media (min-width:1024px){.piano-campi{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .tbl--stretta{font-size:12px}.tbl--stretta th,.tbl--stretta td{padding:8px 6px;white-space:nowrap}.tbl--stretta th:first-child,.tbl--stretta td:first-child{padding-left:0}
+
+/* 10/12/2026: layout A degli investimenti (tavola "Investimenti: opzioni di layout") */
+.t-teal{color:var(--teal-testo)}
+.inv-layout{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+.rend-testa,.rend-corpo,.rend-lato{display:flex;flex-direction:column;gap:14px;min-width:0}
+.rend-testa .kpis{margin:0}
+.inv-hero{display:flex;flex-direction:column;gap:10px;padding:18px}
+.inv-hero__testa{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.inv-hero__cifra{font-size:36px;letter-spacing:-.5px;line-height:1.1}
+.inv-hero__sotto{font-size:13px;font-weight:800}
+.inv-hero__leg{display:flex;gap:14px;font-size:12px;font-weight:700;color:var(--muto)}
+.inv-hero__periodo{margin-left:auto}
+.linea-svg{display:block;line-height:0}
+.rend-altri{height:44px;border:0;border-radius:12px;background:var(--incavo);color:var(--verde-testo);font:inherit;font-size:14px;font-weight:800;cursor:pointer;padding:0 12px}
+.card-testa{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.card-testa .ct{margin:0}
+.inv-ciambella{display:flex;gap:16px;align-items:center}
+.inv-ciambella__grafico{flex:none;width:132px;height:132px;position:relative}
+.inv-ciambella__leg{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.inv-ciambella__leg div{display:grid;grid-template-columns:10px minmax(0,1fr) auto;column-gap:8px;align-items:center;font-size:13px;font-weight:700}
+.inv-ciambella__leg i{width:10px;height:10px;border-radius:3px}
+.inv-ciambella__leg span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inv-ciambella__leg small{grid-column:2/4;color:var(--muto);font-size:11px;font-weight:700;margin-top:-4px}
+.voce--tocco{width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;padding-left:0;padding-right:0}
+.voce--tocco .freccia{flex:none;color:var(--muto)}
+.tit-riepilogo{display:flex;flex-direction:column;gap:10px;padding:16px}
+.tit-riepilogo__testa{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.tit-riepilogo__destra{text-align:right;font-size:13px}
+.tit-pesi{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px}
+.tit-pesi span{min-width:3px}
+.tit-pesi__leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;font-weight:700;color:var(--muto)}
+.tit-pesi__leg span{display:inline-flex;align-items:center;gap:5px}
+.tit-pesi__leg i{width:9px;height:9px;border-radius:3px}
+#titBody{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+#titoloBody{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+#titoloBody .kpis{margin:0}
+.tit-hero{display:flex;flex-direction:column;gap:8px;padding:18px}
+.tit-hero__prezzo{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tit-hero__prezzo .cifra{font-size:32px}
+.tit-hero__prezzo b{font-size:13px}
+.tit-azioni{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tit-azioni .bottone{height:50px;font-size:16px}
+.bottone--secondario{background:var(--incavo);box-shadow:0 5px 0 var(--bordo);color:var(--testo)}
+.tit-sim .kpis{margin:0}
+.tasse-hero{display:flex;flex-direction:column;gap:10px;padding:18px}
+.zaino-tl{position:relative;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));margin:12px 0 6px}
+.zaino-tl:before{content:"";position:absolute;left:5%;right:5%;top:6px;height:3px;border-radius:2px;background:var(--traccia)}
+.zaino-tl__anno{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.zaino-tl__punto{width:15px;height:15px;border-radius:50%;background:var(--traccia);border:3px solid var(--tessera)}
+.zaino-tl__y{font-size:11px;font-weight:800;color:var(--muto)}
+.zaino-tl__nota{font-size:10px;font-weight:800;text-align:center;line-height:1.2;min-height:12px}
+.zaino-tl__anno--oggi .zaino-tl__punto{background:var(--teal)}.zaino-tl__anno--oggi .zaino-tl__nota{color:var(--teal-testo)}
+.zaino-tl__anno--nasce .zaino-tl__punto{background:var(--arancio)}.zaino-tl__anno--nasce .zaino-tl__nota{color:var(--arancio-testo)}
+.zaino-tl__anno--scade .zaino-tl__punto{background:var(--giallo)}.zaino-tl__anno--scade .zaino-tl__nota{color:var(--giallo-testo)}
+.piano-righe{display:flex;flex-direction:column;gap:14px}
+.piano-riga{display:flex;flex-direction:column;gap:6px}
+.piano-riga__testa{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.piano-riga__testa b{color:var(--colore);font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.cursore{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0;cursor:pointer;--pieno:50%}
+.cursore::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--colore,var(--teal)) var(--pieno),var(--traccia) var(--pieno))}
+.cursore::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--colore,var(--teal)) var(--pieno),var(--traccia) var(--pieno))}
+.cursore::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:var(--pomello);box-shadow:0 3px 0 var(--bordo);border:0}
+.cursore::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--pomello);box-shadow:0 3px 0 var(--bordo);border:0}
+.cursore:focus-visible{outline:2px solid var(--verde);outline-offset:2px;border-radius:8px}
+@media (min-width:1024px){
+  .inv-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-areas:"corpo testa" "corpo lato";grid-template-rows:auto 1fr;gap:16px 18px;align-items:start}
+  .rend-testa{grid-area:testa}.rend-corpo{grid-area:corpo}.rend-lato{grid-area:lato;position:sticky;top:16px}
+  .rend-testa .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #titoloBody{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px 18px;align-items:start}
+  #titoloBody>.tit-hero{grid-column:1}#titoloBody>.kpis{grid-column:2;grid-row:1;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #titoloBody>.tit-azioni{grid-column:2;grid-row:2}#titoloBody>.tit-sim{grid-column:2;grid-row:3}
+  #titoloBody>section.tessera:not(.tit-hero):not(.tit-sim){grid-column:1;grid-row:2/span 3}#titoloBody>.tit-azioni,#titoloBody>.tit-sim{align-self:start}#titoloBody>.note{grid-column:1/3}
+}
+#rendFiltri:empty{display:none}

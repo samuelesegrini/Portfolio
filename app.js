@@ -442,7 +442,7 @@ $('cfgSave').onclick = async () => {
     else if (e instanceof NetError || /404|html|json/i.test(e.message)) statoCampo($('cfgUrl'), 'errore', 'Questo indirizzo non risponde come lo script di Finanze: controlla il deployment.');
   } finally { $('cfgSave').disabled = false; }
 };
-$('btnRefresh').onclick = () => { if (S.view === 'cat') loadCategorie(true); else if (S.view === 'cc') loadConti(true, true); else if (S.view === 'gc') loadGc(true, true); else if (S.view.indexOf('an-') === 0) loadAn(true, true); else if (S.view === 'st1') loadSt1(true, true); else if (S.view === 'st2') loadSt2(true, true); else if (S.view === 'st3' || S.view === 'st4' || S.view === 'st5') loadRend(true, true); else if (S.view === 'sd') loadSalute(true, true); else if (S.view === 'cerca') loadCerca(true, true); else refreshAll(true); };
+$('btnRefresh').onclick = () => { if (S.view === 'cat') loadCategorie(true); else if (S.view === 'cc') loadConti(true, true); else if (S.view === 'gc') loadGc(true, true); else if (S.view.indexOf('an-') === 0) loadAn(true, true); else if (S.view === 'st1') loadSt1(true, true); else if (S.view === 'st2') loadSt2(true, true); else if (/^st[34567]$/.test(S.view)) loadRend(true, true); else if (S.view === 'sd') loadSalute(true, true); else if (S.view === 'cerca') loadCerca(true, true); else refreshAll(true); };
 
 function boot() {
   if (!store.get('cfg', null)) { showSetup(false); return; }
@@ -505,7 +505,7 @@ async function refreshAll(manual) {
 /* ======================= Navigazione ======================= */
 const TITLES = { conto: 'Conto', chiusura: 'Chiusura del mese', chiusa: 'Mese chiuso', carte: 'Controlli', det: 'Movimento', profilo: 'Profilo', home: 'Home', analisi: 'Analisi', mov: 'Movimenti', rapido: 'Nuova operazione', mese: 'Il mese', ins: 'Nuova operazione', and: 'Andamento', cmp: 'Confronto periodi', imp: 'Importa movimenti', cat: 'Categorie', cc: 'Conti correnti', gc: 'Controlli', sd: 'Controlli', cerca: 'Ricerca', st1: 'Investimenti',
   'an-cf': 'Cash flow per conto', 'an-saldo': 'Saldo dei conti', 'an-fisse': 'Spese fisse e variabili', 'an-ric': 'Spese ricorrenti', 'an-cat': 'Andamento categoria',
-  'an-yoy': 'Anno su anno', 'an-stag': 'Stagionalità', 'an-tasso': 'Tasso di risparmio', 'an-budget': 'Budget', 'an-proj': 'Proiezione del mese', 'an-730': 'Spese per il 730', st2: 'Investimenti', st3: 'Investimenti', st4: 'Investimenti', st5: 'Investimenti', pat: 'Patrimonio',
+  'an-yoy': 'Anno su anno', 'an-stag': 'Stagionalità', 'an-tasso': 'Tasso di risparmio', 'an-budget': 'Budget', 'an-proj': 'Proiezione del mese', 'an-730': 'Spese per il 730', st2: 'Investimenti', st3: 'Investimenti', st4: 'Investimenti', st5: 'Investimenti', st6: 'Investimenti', st7: 'Titolo', pat: 'Patrimonio',
   fin: 'Finanziamenti', 'fin-det': 'Finanziamento', 'fin-piano': 'Piano delle rate', 'fin-est': 'Estingui prima', 'fin-nuovo': 'Nuovo finanziamento' };
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => b.dataset.view === 'rapido' ? nuovoRapido() : b.dataset.view === 'profilo' ? apriProfilo() : go(b.dataset.view));
 // 09/12/2026: a quale scheda della barra in basso appartiene ogni vista
@@ -524,6 +524,7 @@ S.da = {};
 function genitore(v) {
   if (S.da[v]) return S.da[v];
   if (v === 'and' || v === 'cmp' || (v.indexOf('an-') === 0 && v !== 'an-cf' && v !== 'an-saldo')) return 'analisi';
+  if (v === 'st7' || v === 'st1' || v === 'st2') return 'st6';
   if (v === 'an-cf' || v === 'an-saldo' || v === 'conto' || /^st\d$/.test(v)) return 'pat';
   if (['cat', 'cc', 'gc', 'sd'].indexOf(v) >= 0) return 'profilo';
   if (v === 'imp' || v === 'cerca' || v === 'det') return 'mov';
@@ -589,7 +590,7 @@ function go(v, tornando) {
   // 10/12/2026: passando da un popup all'altro la cornice resta ferma e scorre solo il contenuto
   const popupPrima = document.querySelector('section.view.foglio[data-foglio="popup"]:not(.hidden)');
   if (eraFoglio && !foglio && prima !== v) esceFoglio();
-  ['home', 'analisi', 'mov', 'rapido', 'profilo', 'det', 'chiusura', 'chiusa', 'carte', 'conto', 'fin', 'fin-nuovo', 'fin-est', 'mese', 'ins', 'and', 'cmp', 'imp', 'cat', 'cc', 'gc', 'sd', 'cerca', 'an', 'st1', 'st2', 'st3', 'st4', 'st5', 'pat'].forEach(k => {
+  ['home', 'analisi', 'mov', 'rapido', 'profilo', 'det', 'chiusura', 'chiusa', 'carte', 'conto', 'fin', 'fin-nuovo', 'fin-est', 'mese', 'ins', 'and', 'cmp', 'imp', 'cat', 'cc', 'gc', 'sd', 'cerca', 'an', 'st1', 'st2', 'st3', 'st4', 'st5', 'st6', 'st7', 'pat'].forEach(k => {
     const sez = $('v-' + k); sez.classList.toggle('hidden', k !== sezione && k !== sezSotto);
     sez.classList.toggle('foglio', !!foglio && k === sezione); if (foglio && k === sezione) sez.dataset.foglio = foglio;
     // 10/12/2026: il primo popup aperto dalla pagina si chiude con la X; dentro il popup le pagine successive hanno la freccia
@@ -621,7 +622,7 @@ function go(v, tornando) {
   if (sezione === 'an') { setAnOpen(true); loadAn(false); }
   if (/^st\d$/.test(v)) setInvOpen(true);
   if (/^st\d$/.test(v)) invSchede(v);
-  if (v === 'st3' || v === 'st4' || v === 'st5') loadRend(false);
+  if (/^st[34567]$/.test(v)) loadRend(false);
   if (v === 'gc' || v === 'sd') setCtrlOpen(true);
   if (v === 'gc') { const b = $('gcSchede'); if (b) fill(b, [ctrlSchede('gc')]); }
   if (v === 'sd') loadSalute(false);
@@ -2702,7 +2703,7 @@ function renderPatrimonio() {
   }
   const strumentoDs = (k, t, sotto, v) => el('a', { href: '#', class: 'strumento', onclick: e => { e.preventDefault(); go(v); } },
     window.Icone ? svgIco(Icone.strumento(k, 28)) : null, el('div', null, el('div', { class: 'strumento__titolo' }, t), el('div', { class: 'strumento__sotto' }, sotto)));
-  parti.push(el('div', { class: 'griglia' }, strumentoDs('st1', 'Transazioni', 'Consulta, inserisci, duplica', 'st1'), strumentoDs('st2', 'Prezzi e sync', 'Prezzi live e ultima sync', 'st2')));
+  parti.push(el('div', { class: 'griglia' }, strumentoDs('st2', 'Titoli', 'Ogni titolo: prezzo, guadagno, vendita', 'st6'), strumentoDs('st1', 'Transazioni', 'Consulta, inserisci, duplica', 'st1')));
   // finanziamenti
   parti.push(el('div', { class: 'gruppo sezione-pat' }, el('span', null, 'Finanziamenti'), finLista().length ? el('a', { href: '#', class: 'link', onclick: e => { e.preventDefault(); go('fin'); } }, 'Tutti') : el('span', null, '')));
   if (!T.l.length) parti.push(el('a', { href: '#', class: 'tessera riga-link', onclick: e => { e.preventDefault(); go(finLista().length ? 'fin' : 'fin-nuovo'); } }, finIco('mutuo', 32),
@@ -3759,8 +3760,10 @@ function titoliSt1() {
 // 09/12/2026: le tre pagine degli investimenti hanno le schede in alto, come nella tavola H-Investimenti
 function invSchede(v) {
   const box = document.querySelector('#v-' + v + ' .inv-schede'); if (!box) return;
-  fill(box, [el('div', { class: 'segmenti segmenti--teal' }, ...[['st3', 'Rendimento'], ['st4', 'Tasse'], ['st5', 'Piano'], ['st1', 'Transazioni'], ['st2', 'Prezzi']].map(([k, t]) =>
-    el('button', { type: 'button', 'aria-pressed': k === v ? 'true' : 'false', onclick: () => { if (k !== v) { S.da[k] = S.da[v]; go(k, true); } } }, t)))]);
+  // 10/12/2026: quattro schede (layout A); Transazioni, Prezzi e la pagina del titolo stanno sotto Titoli
+  const attiva = v === 'st1' || v === 'st2' || v === 'st7' ? 'st6' : v;
+  fill(box, [el('div', { class: 'segmenti segmenti--teal' }, ...[['st3', 'Rendimento'], ['st6', 'Titoli'], ['st4', 'Tasse'], ['st5', 'Piano']].map(([k, t]) =>
+    el('button', { type: 'button', 'aria-pressed': k === attiva ? 'true' : 'false', onclick: () => { if (k !== v) { S.da[k] = S.da[attiva] || S.da[v]; go(k, true); } } }, t)))]);
 }
 const giornoAnno = d => d ? giornoBreve(d) + ' ' + d.slice(0, 4) : '—';
 function renderSt1() {
@@ -4667,7 +4670,7 @@ S.rendUi = { range: 0 };
 let rendLoading = false;
 
 // 10/12/2026: Rendimento, Tasse e Piano usano gli stessi dati (azione 'rendimento')
-function rendiInvestimenti() { if (S.view === 'st3') renderRend(); else if (S.view === 'st4') renderTasse(); else if (S.view === 'st5') renderPiano(); }
+function rendiInvestimenti() { const f = { st3: renderRend, st4: renderTasse, st5: renderPiano, st6: renderTitoli, st7: renderTitolo }[S.view]; if (f) f(); }
 async function loadRend(force, manual) {
   if (S.rend) rendiInvestimenti(); else fill($('rendBody'), [sagome()]);
   if (rendLoading || (!force && S.rend && Date.now() - (S.rend.ts || 0) < 5 * 60e3 && S.an)) return;
@@ -4680,7 +4683,7 @@ async function loadRend(force, manual) {
     if (manual) toast('Rendimento aggiornato');
   } catch (e) {
     toast((e instanceof NetError ? 'Sei offline: ' : 'Errore: ') + e.message, !(e instanceof NetError));
-    if (!S.rend) fill($({ st4: 'tasseBody', st5: 'pianoBody' }[S.view] || 'rendBody'), [el('div', { class: 'card note' }, /sconosciuta/i.test(e.message) ? 'Aggiorna Code.gs per vedere il rendimento.' : 'Rendimento non disponibile: ' + e.message)]);
+    if (!S.rend) fill($({ st4: 'tasseBody', st5: 'pianoBody', st6: 'titBody', st7: 'titoloBody' }[S.view] || 'rendBody'), [el('div', { class: 'card note' }, /sconosciuta/i.test(e.message) ? 'Aggiorna Code.gs per vedere il rendimento.' : 'Rendimento non disponibile: ' + e.message)]);
   } finally { rendLoading = false; $('btnRefresh').classList.remove('spin'); }
 }
 
@@ -4784,80 +4787,118 @@ function calcolaRend() {
 }
 
 /* --- pagina --- */
+// 10/12/2026: layout "A Cruscotto" (tavola Investimenti: opzioni di layout): tessera grande, 4 numeri e il resto
+// a richiesta; anno per anno a barre, allocazione a ciambella; da 1024px due colonne (grafici a sinistra, riepilogo a destra).
+const fmtPerc = x => x === null || x === undefined || !isFinite(x) ? '—' : (x >= 0 ? '+' : '') + x.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '%';
+const COLORI_ALLOC = ['--teal', '--blu', '--giallo', '--viola', '--arancio', '--verde', '--rosso'];
+/** Piccola linea SVG (valore pieno + versato tratteggiato) per le tessere grandi. */
+function lineaSvg(serie, serie2, w, h) {
+  const tutti = serie.concat(serie2 || []).filter(x => x !== null && isFinite(x));
+  const mx = Math.max(1, ...tutti), mn = Math.min(0, ...tutti), n = serie.length;
+  const P = arr => arr.map((v, i) => (n > 1 ? i * w / (n - 1) : 0).toFixed(1) + ',' + (h - 3 - ((v || 0) - mn) / (mx - mn || 1) * (h - 6)).toFixed(1)).join(' ');
+  const sp = el('span', { class: 'linea-svg', 'aria-hidden': 'true' });
+  sp.innerHTML = '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+    (n > 1 ? '<polygon points="0,' + h + ' ' + P(serie) + ' ' + w + ',' + h + '" fill="var(--teal)" opacity=".16"/>' +
+      (serie2 ? '<polyline points="' + P(serie2) + '" fill="none" stroke="var(--muto)" stroke-width="1.6" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>' : '') +
+      '<polyline points="' + P(serie) + '" fill="none" stroke="var(--teal)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>' : '') + '</svg>';
+  return sp;
+}
+function heroInvestimenti(C, diffBench, vis) {
+  return el('section', { class: 'tessera inv-hero' },
+    el('div', { class: 'inv-hero__testa' },
+      el('div', null, el('div', { class: 'etichetta' }, 'Valore investimenti'),
+        el('div', { class: 'cifra inv-hero__cifra' }, numeroConta('inv-valore', C.valore, eur0)),
+        el('div', { class: 'inv-hero__sotto ' + (C.guadagno >= 0 ? 't-verde' : 't-arancio') }, signed(C.guadagno) + (C.versato ? ' · ' + fmtPerc(C.guadagno / C.versato * 100) + ' sul versato' : ''))),
+      diffBench !== null ? el('span', { class: 'distintivo distintivo--' + (diffBench >= 0 ? 'verde' : 'giallo'), title: diffBench >= 0 ? 'Meglio di MSCI World' : 'Peggio di MSCI World' }, diffBench >= 0 ? '!!' : '?!') : null),
+    lineaSvg(vis.map(x => x.valore), vis.map(x => x.versato), 320, 70),
+    el('div', { class: 'inv-hero__leg' }, el('span', null, el('b', { class: 't-teal' }, '—'), ' Valore'), el('span', null, el('b', null, '- -'), ' Versato ' + eur0(C.versato)),
+      el('span', { class: 'inv-hero__periodo' }, vis.length > 1 ? (vis.length >= 24 ? Math.round(vis.length / 12) + ' anni' : vis.length + ' mesi') : '')));
+}
+function rigaTitolo(t, C) {
+  return el('button', { type: 'button', class: 'voce voce--tocco', onclick: () => apriTitolo(t.isin) },
+    el('span', { class: 'rend-peso' }, C.valore && t.valore ? Math.round(t.valore / C.valore * 100) + '%' : '—'),
+    el('div', { class: 'voce__testi' }, el('div', { class: 'voce__titolo' }, t.nome),
+      el('div', { class: 'voce__sotto' }, t.qta > 1e-9 ? t.qta.toLocaleString('it-IT', { maximumFractionDigits: 4 }) + ' quote' + (t.pmc ? ' · medio ' + eur(t.pmc) : '') + (t.live ? '' : ' · prezzo storicizzato') : 'venduto · realizzato ' + signed(t.realizzato))),
+    el('div', { class: 'voce__valore' }, eur0(t.valore), el('div', { class: 'rend-g ' + (t.guadagno >= 0 ? 't-verde' : 't-arancio') }, signed(t.guadagno) + (t.perc !== null ? ' · ' + fmtPerc(t.perc) : ''))),
+    frecciaDs());
+}
+function cardAllocazione(C, U) {
+  const campo = U.alloc || 'tipologia', m = {};
+  C.titoli.forEach(t => { if (t.valore > 0) m[t[campo]] = (m[t[campo]] || 0) + t.valore; });
+  const g = Object.entries(m).sort((a, b) => b[1] - a[1]);
+  return card('', el('p', { class: 'ct' }, 'Allocazione'),
+    el('div', { class: 'segmenti segmenti--teal', style: 'margin-bottom:12px' }, [['tipologia', 'Tipologia'], ['area', 'Area'], ['settore', 'Settore']].map(([k, t]) =>
+      el('button', { type: 'button', 'aria-pressed': campo === k ? 'true' : 'false', onclick: () => { U.alloc = k; renderRend(); } }, t))),
+    el('div', { class: 'inv-ciambella' }, el('div', { class: 'inv-ciambella__grafico' }, el('canvas', { id: 'rendAlloc', 'aria-label': 'Allocazione per ' + campo, role: 'img' })),
+      el('div', { class: 'inv-ciambella__leg' }, g.map(([n, v], i) => el('div', null, el('i', { style: 'background:var(' + COLORI_ALLOC[i % COLORI_ALLOC.length] + ')' }), el('span', null, n),
+        el('b', null, C.valore ? Math.round(v / C.valore * 100) + '%' : '—'), el('small', null, eur0(v)))))));
+}
 function renderRend() {
   if (!S.rend) return;
   chartDefaults();
   const C = calcolaRend(), U = S.rendUi, AP = annoPerAnno(C);
-  const fmtP = x => x === null || x === undefined || !isFinite(x) ? '—' : (x >= 0 ? '+' : '') + x.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '%';
+  const fmtP = fmtPerc;
   const ultimo = C.serie[C.serie.length - 1] || {};
   const vis = U.range ? C.serie.slice(-U.range) : C.serie;
   const labels = vis.map(x => etichettaMese(x.k));
   const r2 = n => n === null || n === undefined ? null : Math.round(n * 100) / 100;
   const diffBench = C.bench !== null ? C.valore - C.bench : null;
   const senzaStorico = C.titoli.filter(t => t.qta > 1e-9 && !t.haStorico).map(t => t.nome);
-  const gruppi = campo => { const m = {}; C.titoli.forEach(t => { if (t.valore > 0) m[t[campo]] = (m[t[campo]] || 0) + t.valore; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
-  fill($('rendFiltri'), [segEl([[12, '1 anno'], [24, '2 anni'], [0, 'Tutto']], U.range, x => { U.range = x; renderRend(); })]);
-  fill($('rendBody'), [
-    el('p', { class: 'an-desc' }, 'Quanto valgono oggi i tuoi investimenti rispetto a quanto hai versato, il rendimento annuo reale (che tiene conto di quando hai versato ogni rata), il confronto con un investimento tutto su MSCI World e il patrimonio netto: saldi dei conti più investimenti.'),
+  fill($('rendFiltri'), []);
+  const testa = el('div', { class: 'rend-testa' },
+    heroInvestimenti(C, diffBench, C.serie),
     el('div', { class: 'kpis' },
-      kpi('Valore investimenti', eur0(C.valore), 'prezzi live di oggi', 'var(--s1)'),
-      kpi('Versato netto', eur0(C.versato), C.commissioni ? 'commissioni comprese (' + eur0(C.commissioni) + ')' : 'acquisti − vendite'),
-      kpi('Guadagno', signed(C.guadagno), C.versato ? fmtP(C.guadagno / C.versato * 100) + ' sul versato' : ''),
-      kpi('Rendimento annuo', fmtP(C.xirr === null ? null : C.xirr * 100), 'tiene conto delle date dei versamenti')),
-    // 10/12/2026: il guadagno diviso tra quello già incassato vendendo e quello ancora sulla carta
-    el('div', { class: 'kpis', style: 'margin-top:12px' },
-      kpi('Guadagno latente', signed(C.latente), 'sui titoli che hai ancora'),
+      kpi('Guadagno latente', signed(C.latente), 'sui titoli che hai'),
       kpi('Guadagno realizzato', signed(C.realizzato), C.vendite.length ? (C.vendite.length === 1 ? '1 vendita' : C.vendite.length + ' vendite') : 'nessuna vendita'),
+      kpi('Rendimento annuo', fmtP(C.xirr === null ? null : C.xirr * 100), 'con le date dei versamenti'),
+      kpi('Contro MSCI World', diffBench !== null ? signed(diffBench) : '—', diffBench === null ? '' : diffBench >= 0 ? 'stai facendo meglio' : 'tutto su SWDA avrebbe reso di più')),
+    el('button', { type: 'button', class: 'rend-altri', 'aria-expanded': U.altri ? 'true' : 'false', onclick: () => { U.altri = !U.altri; renderRend(); } },
+      U.altri ? 'Meno numeri' : 'Mostra altri numeri'),
+    U.altri ? el('div', { class: 'kpis' },
+      kpi('Versato netto', eur0(C.versato), C.commissioni ? 'commissioni ' + eur0(C.commissioni) : 'acquisti − vendite'),
+      kpi('Se tutto su MSCI World', C.bench !== null ? eur0(C.bench) : '—', 'stessi versamenti, stesse date'),
       kpi('Miglior anno', AP.migliore ? fmtP(AP.migliore.r * 100) : '—', AP.migliore ? String(AP.migliore.anno) : ''),
-      kpi('Calo massimo', AP.dd ? fmtP(AP.dd.v * 100) : '—', AP.dd ? 'da ' + etichettaMese(AP.dd.da) + ' a ' + etichettaMese(AP.dd.a) : 'dal punto più alto')),
-    el('div', { class: 'kpis', style: 'margin-top:12px' },
-      kpi('Patrimonio netto', C.conLiq ? eur0(ultimo.netto) : '—', 'liquidità + investimenti', 'var(--s3)'),
-      kpi('Liquidità sui conti', C.conLiq ? eur0(ultimo.liq) : '—', C.contiSenzaSaldo.length ? '⚠ manca il saldo iniziale di ' + C.contiSenzaSaldo.join(', ') : 'saldi iniziali + movimenti', 'var(--cmpB)'),
-      kpi('Se tutto su MSCI World', C.bench !== null ? eur0(C.bench) : '—', diffBench !== null ? (diffBench >= 0 ? 'stai facendo meglio di ' : 'stai facendo peggio di ') + eur0(Math.abs(diffBench)) : ''),
-      kpi('Titoli in portafoglio', String(C.titoli.filter(t => t.qta > 1e-9).length), C.titoli.length + ' trattati in tutto')),
-    diffBench !== null ? el('section', { class: 'tessera rend-msci' }, el('span', { class: 'distintivo distintivo--grande distintivo--' + (diffBench >= 0 ? 'verde' : 'giallo') }, diffBench >= 0 ? '!!' : '?!'),
-      el('div', null, 'Se avessi messo tutto su MSCI World (SWDA) oggi avresti ', el('b', null, eur0(C.bench)), ': ', el('b', null, (diffBench > 0 ? '−' : '+') + eur0(Math.abs(diffBench))), ' rispetto al tuo portafoglio.')) : null,
-    el('div', { class: 'an-grid two' },
-      card('span2', el('p', { class: 'ct' }, 'Valore del portafoglio e versato'),
-        el('p', { class: 'cs' }, 'A fine mese con i prezzi storicizzati (ST03), oggi con i prezzi live · la linea gialla è quanto varrebbero gli stessi versamenti se fossero andati tutti su MSCI World'),
-        legenda([{ t: 'Valore', col: 'var(--teal)' }, { t: 'Versato', col: 'var(--muted)', dash: 1 }, { t: 'Tutto su MSCI World', col: 'var(--cmpB)', dash: 1 }]), chartBox('rendVal', true)),
-      C.conLiq ? card('span2', el('p', { class: 'ct' }, 'Patrimonio netto'),
-        el('p', { class: 'cs' }, 'Liquidità reale dei conti (saldo iniziale + tutti i movimenti, come in Analisi › Saldo dei conti) più il valore degli investimenti'),
-        legenda([{ t: 'Patrimonio netto', col: 'var(--s3)' }, { t: 'Liquidità', col: 'var(--cmpB)' }, { t: 'Investimenti', col: 'var(--s1)' }]), chartBox('rendPat'),
-        C.contiSenzaSaldo.length ? el('p', { class: 'note' }, '⚠ Senza saldo iniziale la liquidità di ' + C.contiSenzaSaldo.join(', ') + ' parte da zero: impostalo in Analisi › Saldo dei conti.') : null) : null,
-      // 09/12/2026: come H-Investimenti: titoli a righe (peso, quote, medio, ora), tabella completa a richiesta
-      card('span2', el('p', { class: 'ct' }, 'Titolo per titolo'), el('div', { class: 'rend-titoli' }, C.titoli.filter(t => t.qta > 1e-9).map(t => el('div', { class: 'voce' },
-          el('span', { class: 'rend-peso' }, C.valore ? Math.round(t.valore / C.valore * 100) + '%' : '—'),
-          el('div', { class: 'voce__testi' }, el('div', { class: 'voce__titolo' }, t.nome),
-            el('div', { class: 'voce__sotto' }, t.qta.toLocaleString('it-IT', { maximumFractionDigits: 4 }) + ' quote' + (t.pmc ? ' · medio ' + eur(t.pmc) : '') + (t.prezzo ? ' · ora ' + eur(t.prezzo) : '') + (t.live ? '' : ' (storicizzato)'))),
-          el('div', { class: 'voce__valore' }, eur0(t.valore), el('div', { class: 'rend-g ' + (t.guadagno >= 0 ? 't-verde' : 't-arancio') }, signed(t.guadagno).replace(/,\d+/, '') + ' · ' + fmtP(t.perc)))))),
-        el('details', { class: 'rend-tabella' }, el('summary', null, 'Mostra tabella'), el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl' },
-        el('thead', null, el('tr', null, ['Titolo', 'Quantità', 'Prezzo medio', 'Prezzo', 'Valore', 'Guadagno', '%', 'Annuo', 'Peso'].map(h => el('th', null, h)))),
-        el('tbody', null, C.titoli.map(t => el('tr', null,
-          el('td', null, el('b', null, t.nome), el('div', { class: 'hint' }, t.simbolo + (t.qta > 1e-9 ? '' : ' · venduto'))),
-          el('td', null, t.qta.toLocaleString('it-IT', { maximumFractionDigits: 4 })),
-          el('td', null, t.pmc ? eur(t.pmc) : '—'),
-          el('td', null, t.prezzo ? eur(t.prezzo) : '—', t.live ? null : el('div', { class: 'hint' }, 'ultimo storicizzato')),
-          el('td', null, eur(t.valore)), el('td', null, signed(t.guadagno)), el('td', null, fmtP(t.perc)),
-          el('td', null, fmtP(t.xirr === null ? null : t.xirr * 100)),
-          el('td', null, C.valore ? Math.round(t.valore / C.valore * 100) + '%' : '—')))),
-        el('tfoot', null, el('tr', null, el('td', null, el('b', null, 'Totale')), el('td'), el('td'), el('td'), el('td', null, el('b', null, eur(C.valore))),
-          el('td', null, el('b', null, signed(C.guadagno))), el('td', null, el('b', null, C.versato ? fmtP(C.guadagno / C.versato * 100) : '—')),
-          el('td', null, el('b', null, fmtP(C.xirr === null ? null : C.xirr * 100))), el('td', null, '100%'))))),
-        el('p', { class: 'note' }, '"Annuo" è il rendimento annuo reale (XIRR): pesa ogni versamento per il tempo in cui è rimasto investito. Per titoli comprati da poco può essere molto alto o molto basso.' +
-          (senzaStorico.length ? ' ' + senzaStorico.join(', ') + ' non ha prezzi storicizzati in ST03: per i mesi passati uso il prezzo d\'acquisto.' : '')))),
-      cardAnnoPerAnno(AP, fmtP),
-      cardVendite(C, fmtP),
-      card('span2', el('p', { class: 'ct' }, 'Allocazione'),
-        el('div', { class: 'segmenti segmenti--teal', style: 'margin-bottom:12px' }, [['tipologia', 'Tipologia'], ['area', 'Area'], ['settore', 'Settore']].map(([k, t]) =>
-          el('button', { type: 'button', 'aria-pressed': (U.alloc || 'tipologia') === k ? 'true' : 'false', onclick: () => { U.alloc = k; renderRend(); } }, t))),
-        barList(gruppi(U.alloc || 'tipologia'), C.valore, null, null, 'teal')))
-  ]);
-  { const d = $('rendBody').querySelector('.an-desc'); if (d) $('rendBody').appendChild(d); } // la spiegazione in fondo, come negli strumenti di Analisi
+      kpi('Calo massimo', AP.dd ? fmtP(AP.dd.v * 100) : '—', AP.dd ? etichettaMese(AP.dd.da) + ' → ' + etichettaMese(AP.dd.a) : 'dal punto più alto'),
+      kpi('Patrimonio netto', C.conLiq ? eur0(ultimo.netto) : '—', 'liquidità + investimenti'),
+      kpi('Liquidità sui conti', C.conLiq ? eur0(ultimo.liq) : '—', C.contiSenzaSaldo.length ? '⚠ manca il saldo iniziale di ' + C.contiSenzaSaldo.join(', ') : 'saldi iniziali + movimenti')) : null);
+  const posseduti = C.titoli.filter(t => t.qta > 1e-9);
+  const corpo = el('div', { class: 'rend-corpo' },
+    card('', el('div', { class: 'card-testa' }, el('p', { class: 'ct' }, 'Valore e versato'), segEl([[12, '1 anno'], [24, '2 anni'], [0, 'Tutto']], U.range, x => { U.range = x; renderRend(); })),
+      el('p', { class: 'cs' }, 'A fine mese con i prezzi storicizzati, oggi con i prezzi live · la linea gialla è quanto varrebbero gli stessi versamenti tutti su MSCI World'),
+      legenda([{ t: 'Valore', col: 'var(--teal)' }, { t: 'Versato', col: 'var(--muted)', dash: 1 }, { t: 'Tutto su MSCI World', col: 'var(--cmpB)', dash: 1 }]), chartBox('rendVal', true)),
+    card('', el('div', { class: 'card-testa' }, el('p', { class: 'ct' }, 'Titoli'), el('a', { href: '#', class: 'link', onclick: e => { e.preventDefault(); S.da.st6 = S.da.st3; go('st6', true); } }, 'Tutti')),
+      el('div', { class: 'rend-titoli' }, posseduti.map(t => rigaTitolo(t, C))),
+      senzaStorico.length ? el('p', { class: 'note' }, senzaStorico.join(', ') + ' non ha prezzi storicizzati: per i mesi passati uso il prezzo d\'acquisto.') : null),
+    AP.anni.length ? card('', el('p', { class: 'ct' }, 'Anno per anno'),
+      el('p', { class: 'cs' }, 'Rendimento senza contare i versamenti, contro il prezzo di MSCI World (SWDA)'),
+      legenda([{ t: 'Il tuo portafoglio', col: 'var(--teal)', bar: 1 }, { t: 'MSCI World', col: 'var(--giallo)', bar: 1 }]), chartBox('rendAnni'),
+      el('div', { class: 'rend-estremi' },
+        AP.mMeglio ? el('span', null, 'Mese migliore ', el('b', { class: 't-verde' }, etichettaMese(AP.mMeglio.k) + ' ' + fmtP(AP.mMeglio.r * 100))) : null,
+        AP.mPeggio && AP.mPeggio.r < 0 ? el('span', null, 'peggiore ', el('b', { class: 't-arancio' }, etichettaMese(AP.mPeggio.k) + ' ' + fmtP(AP.mPeggio.r * 100))) : null,
+        AP.dd ? el('span', null, 'calo massimo ', el('b', { class: 't-arancio' }, fmtP(AP.dd.v * 100))) : null),
+      el('details', { class: 'rend-tabella' }, el('summary', null, 'Mostra tabella'), tabellaAnni(AP, fmtP)),
+      el('p', { class: 'note' }, 'Con i prezzi di fine mese: un calo durato pochi giorni dentro un mese non si vede. Gli anni incompleti partono dal primo versamento o arrivano a oggi.')) : null,
+    cardVendite(C, fmtP),
+    C.conLiq ? card('', el('p', { class: 'ct' }, 'Patrimonio netto'),
+      el('p', { class: 'cs' }, 'Liquidità reale dei conti più il valore degli investimenti'),
+      legenda([{ t: 'Patrimonio netto', col: 'var(--s3)' }, { t: 'Liquidità', col: 'var(--cmpB)' }, { t: 'Investimenti', col: 'var(--s1)' }]), chartBox('rendPat'),
+      C.contiSenzaSaldo.length ? el('p', { class: 'note' }, '⚠ Senza saldo iniziale la liquidità di ' + C.contiSenzaSaldo.join(', ') + ' parte da zero: impostalo in Analisi › Saldo dei conti.') : null) : null);
+  const lato = el('div', { class: 'rend-lato' }, cardAllocazione(C, U));
+  fill($('rendBody'), [el('div', { class: 'inv-layout' }, testa, corpo, lato),
+    el('p', { class: 'an-desc' }, 'Quanto valgono oggi i tuoi investimenti rispetto a quanto hai versato, il rendimento annuo reale (che tiene conto di quando hai versato ogni rata), il confronto con un investimento tutto su MSCI World e il patrimonio netto: saldi dei conti più investimenti.')]);
   makeChart('rendVal', { type: 'line', data: { labels, datasets: [
     lineDs('Valore', vis.map(x => r2(x.valore)), css('--teal'), { fill: false }),
     lineDs('Versato', vis.map(x => r2(x.versato)), css('--muted'), { borderDash: [5, 4], stepped: true, tension: 0 }),
     lineDs('Tutto su MSCI World', vis.map(x => r2(x.bench)), css('--cmpB'), { borderDash: [3, 3] })] }, options: optsIndex() });
+  if (AP.anni.length) makeChart('rendAnni', { type: 'bar', data: { labels: AP.anni.map(a => a.anno + (a.parziale ? '*' : '')), datasets: [
+    Object.assign({ label: 'Il tuo portafoglio', data: AP.anni.map(a => r2(a.r * 100)), backgroundColor: css('--teal') }, barOpts),
+    Object.assign({ label: 'MSCI World', data: AP.anni.map(a => a.bench === null ? null : r2(a.bench * 100)), backgroundColor: css('--giallo') }, barOpts)] },
+    options: { interaction: { mode: 'index', intersect: false }, scales: { x: xCat(), y: { grid: { color: css('--grid'), drawTicks: false }, border: { display: false }, ticks: { padding: 8, maxTicksLimit: 5, callback: v => v + '%' } } },
+      plugins: { tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + fmtP(c.parsed.y) } } } } });
+  { const campo = U.alloc || 'tipologia', m = {}; C.titoli.forEach(t => { if (t.valore > 0) m[t[campo]] = (m[t[campo]] || 0) + t.valore; });
+    const g = Object.entries(m).sort((a, b) => b[1] - a[1]);
+    makeChart('rendAlloc', { type: 'doughnut', data: { labels: g.map(x => x[0]), datasets: [{ data: g.map(x => r2(x[1])), backgroundColor: g.map((_, i) => css(COLORI_ALLOC[i % COLORI_ALLOC.length])), borderColor: css('--tessera') || css('--card'), borderWidth: 3, hoverOffset: 4 }] },
+      options: { cutout: '64%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + eur0(c.parsed) } } } } }); }
   if (C.conLiq) makeChart('rendPat', { type: 'line', data: { labels, datasets: [
     lineDs('Patrimonio netto', vis.map(x => r2(x.netto)), css('--s3'), { borderWidth: 2.5 }),
     lineDs('Liquidità', vis.map(x => r2(x.liq)), css('--cmpB')),
@@ -4865,6 +4906,118 @@ function renderRend() {
   const R = S.rend;
   $('rendSrc').textContent = 'Fonte: DB_Stock (ST01 transazioni, ST02 prezzi live, ST03 prezzi storicizzati) e foglio Operazioni · aggiornato ' +
     new Date(R.ts).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) + '.';
+}
+
+/* ======================= TITOLI e PAGINA DEL TITOLO (10/12/2026) ======================= */
+// Scheda Titoli: riepilogo, pesi, titoli posseduti e venduti, e le pagine Transazioni e Prezzi.
+// Pagina del titolo (st7): prezzo nel tempo con il tuo prezzo medio, guadagno, simulatore di vendita, operazioni.
+S.titUi = { filtro: 'pos', isin: null, range: 0, sim: false, simQta: '', simPrezzo: '' };
+function apriTitolo(isin) { S.titUi.isin = isin; S.titUi.sim = false; S.titUi.simQta = ''; S.titUi.simPrezzo = ''; S.da.st7 = S.view; go('st7'); }
+function renderTitoli() {
+  const box = $('titBody'); if (!box) return;
+  if (!S.rend) { fill(box, [sagome()]); return; }
+  const C = calcolaRend(), U = S.titUi;
+  const pos = C.titoli.filter(t => t.qta > 1e-9), venduti = C.titoli.filter(t => t.qta <= 1e-9);
+  const lista = U.filtro === 'venduti' ? venduti : pos;
+  const ch = (t, k) => el('button', { type: 'button', class: 'chip chip--piccola', 'aria-pressed': U.filtro === k ? 'true' : 'false', onclick: () => { U.filtro = k; renderTitoli(); } }, t);
+  const vai = (v, t, sotto, ico) => el('a', { href: '#', class: 'strumento', onclick: e => { e.preventDefault(); S.da[v] = 'st6'; go(v); } },
+    window.Icone ? svgIco(Icone.strumento(ico, 28)) : null, el('div', null, el('div', { class: 'strumento__titolo' }, t), el('div', { class: 'strumento__sotto' }, sotto)));
+  fill(box, [
+    el('section', { class: 'tessera tit-riepilogo' },
+      el('div', { class: 'tit-riepilogo__testa' }, el('div', null, el('div', { class: 'etichetta' }, pos.length + (pos.length === 1 ? ' titolo' : ' titoli') + ' · valore'), el('div', { class: 'cifra', style: 'font-size:28px' }, eur0(C.valore))),
+        el('div', { class: 'tit-riepilogo__destra' }, el('b', { class: C.latente >= 0 ? 't-verde' : 't-arancio' }, signed(C.latente) + ' latente'), el('div', { class: 'sotto' }, C.titoli.filter(t => t.live && t.qta > 1e-9).length + ' su ' + pos.length + ' con prezzo live'))),
+      el('div', { class: 'tit-pesi', 'aria-hidden': 'true' }, pos.map((t, i) => el('span', { style: 'flex:' + Math.max(0.5, t.valore) + ';background:var(' + COLORI_ALLOC[i % COLORI_ALLOC.length] + ')', title: t.nome }))),
+      el('div', { class: 'tit-pesi__leg' }, pos.map((t, i) => el('span', null, el('i', { style: 'background:var(' + COLORI_ALLOC[i % COLORI_ALLOC.length] + ')' }), (t.simbolo || t.nome) + ' ' + (C.valore ? Math.round(t.valore / C.valore * 100) : 0) + '%')))),
+    el('div', { class: 'fila' }, ch('Posseduti (' + pos.length + ')', 'pos'), venduti.length ? ch('Venduti (' + venduti.length + ')', 'venduti') : null),
+    el('section', { class: 'tessera' }, lista.length ? el('div', { class: 'rend-titoli' }, lista.map(t => rigaTitolo(t, C))) : el('p', { class: 'note' }, 'Nessun titolo.')),
+    el('div', { class: 'griglia' }, vai('st1', 'Transazioni', 'Consulta, inserisci, duplica', 'st1'), vai('st2', 'Prezzi e sync', 'Prezzi live e ultima sync', 'st2'))
+  ]);
+}
+/** Vendita di prova: plusvalenza, imposta (con lo zainetto di oggi) e peso dopo. */
+function simulaVendita(C, F, t, qta, prezzo) {
+  const tipo = tipoFiscale(t), plus = (prezzo - (t.pmc || 0)) * qta, imp = tipo === 'stato' ? plus * QUOTA_STATO : plus;
+  let tassa = 0, comp = 0, nuovaMinus = 0;
+  if (imp < 0) nuovaMinus = -imp;
+  else if (tipo === 'fondo') tassa = imp * ALIQ;
+  else { let resta = imp; F.zaino.forEach(c => { const u = Math.min(c.residuo, resta); resta -= u; comp += u; }); tassa = resta * ALIQ; }
+  const valoreDopo = C.valore - qta * t.prezzo, pesoDopo = valoreDopo > 0 ? (t.valore - qta * t.prezzo) / valoreDopo * 100 : 0;
+  return { incasso: qta * prezzo, plus, tassa, comp, nuovaMinus, netto: qta * prezzo - tassa, pesoDopo, tipo };
+}
+function compraAncora(t) {
+  S.da.st1 = 'st7'; go('st1');
+  let tentativi = 0;
+  const apri = () => {
+    if (!S.st1) { if (++tentativi < 40) setTimeout(apri, 250); return; }
+    const noto = titoliSt1().find(x => x.isin === t.isin);
+    const base = noto ? noto.ultima : { isin: t.isin, nome: t.nome, simbolo: t.simbolo, tipologia: t.tipologia, area: t.area === '—' ? '' : t.area, settore: t.settore === '—' ? '' : t.settore };
+    openStForm(Object.assign({}, base, { tipo: 'Acquisto', qta: '', commissioni: '', prezzo: t.prezzo, id: null }), false);
+  };
+  apri();
+}
+function renderTitolo() {
+  const box = $('titoloBody'); if (!box) return;
+  if (!S.rend) { fill(box, [sagome()]); return; }
+  chartDefaults();
+  const C = calcolaRend(), U = S.titUi, R = S.rend, t = C.titoli.find(x => x.isin === U.isin);
+  if (!t) { fill(box, [el('div', { class: 'card note' }, 'Titolo non trovato.')]); return; }
+  $('title').textContent = t.simbolo || 'Titolo';
+  const F = fiscoSimula(C), posF = F.posizioni.find(p => p.isin === t.isin);
+  const st = (R.storico[t.isin] || []).slice();
+  const live = R.titoli[t.isin] && R.titoli[t.isin].prezzoLive;
+  if (live) st.push([R.oggi, live]);
+  if (!st.length) R.transazioni.filter(x => x[1] === t.isin).forEach(x => st.push([x[0], x[4]]));
+  const ultimoSt = (R.storico[t.isin] || []).slice(-1)[0];
+  const varSync = live && ultimoSt ? (live - ultimoSt[1]) / ultimoSt[1] * 100 : null;
+  const da = U.range ? iso(new Date(new Date(R.oggi).setMonth(new Date(R.oggi).getMonth() - U.range))) : '';
+  const vis = st.filter(x => x[0] >= da);
+  const P = pianoCfg(), gruppo = t[P.campo], obi = (P.pesi[P.campo] || {})[gruppo];
+  const ops = R.transazioni.filter(x => x[1] === t.isin).slice().sort((a, b) => a[0] < b[0] ? 1 : -1);
+  const tipi = { diversi: 'tassato al 26%, usa lo zainetto', fondo: 'ETF/fondo: 26%, senza zainetto', stato: 'titolo di Stato: 12,5%' };
+  // simulatore
+  let sim = null;
+  if (U.sim && t.qta > 1e-9) {
+    const q = Math.min(t.qta, U.simQta === '' ? t.qta : Math.max(0, parseNum(U.simQta) || 0)), pr = U.simPrezzo === '' ? t.prezzo : parseNum(U.simPrezzo) || t.prezzo;
+    const r = simulaVendita(C, F, t, q, pr);
+    const inQ = el('input', { class: 'input', inputmode: 'decimal', value: U.simQta === '' ? String(+t.qta.toFixed(4)).replace('.', ',') : U.simQta, 'aria-label': 'Quote da vendere', onchange: e => { U.simQta = e.target.value; renderTitolo(); } });
+    const inP = el('input', { class: 'input', inputmode: 'decimal', value: U.simPrezzo === '' ? String(t.prezzo).replace('.', ',') : U.simPrezzo, 'aria-label': 'Prezzo di vendita', onchange: e => { U.simPrezzo = e.target.value; renderTitolo(); } });
+    sim = el('section', { class: 'tessera tit-sim', id: 'titSim' },
+      el('div', { class: 'tessera__testa' }, el('span', { class: 'tessera__titolo' }, 'Simula una vendita')),
+      el('div', { class: 'tessera__sotto' }, 'Non registra niente: ti mostra cosa succederebbe vendendo adesso'),
+      el('div', { class: 'piano-campi' }, el('label', { class: 'campo' }, el('span', { class: 'etichetta' }, 'Quote (hai ' + t.qta.toLocaleString('it-IT', { maximumFractionDigits: 4 }) + ')'), inQ),
+        el('label', { class: 'campo' }, el('span', { class: 'etichetta' }, 'Prezzo (€)'), inP)),
+      el('div', { class: 'kpis', style: 'margin-top:12px' },
+        kpi('Incasso', eur0(r.incasso), q.toLocaleString('it-IT', { maximumFractionDigits: 4 }) + ' quote'),
+        kpi(r.plus >= 0 ? 'Plusvalenza' : 'Minusvalenza', signed(r.plus), r.plus >= 0 ? (r.comp ? eur0(r.comp) + ' compensati dallo zainetto' : FISCO_TIPI[r.tipo]) : 'va nello zainetto (4 anni)'),
+        kpi('Tasse stimate', eur0(r.tassa), tipi[r.tipo]),
+        kpi('Ti restano', eur0(r.netto), 'peso dopo ' + Math.round(r.pesoDopo) + '%')));
+  }
+  fill(box, [
+    el('section', { class: 'tessera tit-hero' },
+      el('div', { class: 'etichetta' }, [t.nome, t.tipologia, t.area].filter(x => x && x !== '—').join(' · ')),
+      el('div', { class: 'tit-hero__prezzo' }, el('span', { class: 'cifra' }, t.prezzo ? eur(t.prezzo) : '—'),
+        varSync !== null ? el('b', { class: varSync >= 0 ? 't-verde' : 't-arancio' }, fmtPerc(varSync) + ' dall\'ultima sync') : el('b', { class: 't-giallo' }, live ? '' : 'prezzo storicizzato')),
+      legenda([{ t: 'Prezzo', col: 'var(--teal)' }].concat(t.pmc ? [{ t: 'Tuo prezzo medio ' + eur(t.pmc), col: 'var(--giallo)', dash: 1 }] : [])),
+      chartBox('titChart'),
+      el('div', { class: 'fila' }, [[6, '6 mesi'], [12, '1 anno'], [0, 'Tutto']].map(([k, n]) => el('button', { type: 'button', class: 'chip chip--piccola', 'aria-pressed': U.range === k ? 'true' : 'false', onclick: () => { U.range = k; renderTitolo(); } }, n)))),
+    el('div', { class: 'kpis' },
+      kpi('Valore', eur0(t.valore), t.qta > 1e-9 ? t.qta.toLocaleString('it-IT', { maximumFractionDigits: 4 }) + ' quote' : 'venduto'),
+      kpi('Guadagno', signed(t.guadagno), (t.perc !== null ? fmtPerc(t.perc) : '') + (t.xirr !== null ? ' · annuo ' + fmtPerc(t.xirr * 100) : '')),
+      kpi('Peso', C.valore ? Math.round(t.valore / C.valore * 100) + '%' : '—', obi !== undefined ? gruppo + ': obiettivo ' + obi + '%' : gruppo),
+      kpi('Se vendi tutto oggi', posF ? (posF.lat < 0 ? 'perdita' : '−' + eur0(posF.tassa)) : '—', posF ? (posF.lat < 0 ? signed(posF.lat) + ' nello zainetto' : 'tasse stimate · ' + FISCO_TIPI[posF.tipo]) : '')),
+    el('div', { class: 'tit-azioni' },
+      el('button', { type: 'button', class: 'bottone', onclick: () => compraAncora(t) }, 'Compra ancora'),
+      t.qta > 1e-9 ? el('button', { type: 'button', class: 'bottone bottone--secondario', 'aria-expanded': U.sim ? 'true' : 'false', onclick: () => { U.sim = !U.sim; renderTitolo(); if (U.sim) { const x = $('titSim'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } } }, U.sim ? 'Chiudi simulazione' : 'Simula vendita') : null),
+    sim,
+    el('section', { class: 'tessera' }, el('div', { class: 'tessera__testa' }, el('span', { class: 'tessera__titolo' }, 'Le tue operazioni')),
+      el('div', { class: 'rend-titoli' }, ops.map(([d, , seg, q, p, c]) => el('div', { class: 'voce' },
+        el('div', { class: 'voce__testi' }, el('div', { class: 'voce__titolo' }, seg > 0 ? 'Acquisto' : 'Vendita'), el('div', { class: 'voce__sotto' }, giornoAnno(d) + ' · ' + fmtNum(q) + ' × ' + eur(p) + (c ? ' · comm. ' + eur(c) : ''))),
+        el('div', { class: 'voce__valore' + (seg > 0 ? '' : ' t-verde') }, (seg > 0 ? '' : '+') + eur0(q * p)))))),
+    el('p', { class: 'note' }, 'ISIN ' + t.isin + (t.haStorico ? '' : ' · senza prezzi storicizzati: il grafico usa i prezzi d\'acquisto') + '. Le tasse sono una stima (vedi la scheda Tasse).')
+  ]);
+  makeChart('titChart', { type: 'line', data: { labels: vis.map(x => giornoAnno(x[0])), datasets: [
+    lineDs('Prezzo', vis.map(x => x[1]), css('--teal'), { fill: { target: 'origin', above: 'rgba(38,168,138,.12)' } })].concat(t.pmc ? [
+    lineDs('Tuo prezzo medio', vis.map(() => Math.round(t.pmc * 100) / 100), css('--giallo'), { borderDash: [5, 4], borderWidth: 1.5 })] : []) },
+    options: { interaction: { mode: 'index', intersect: false }, scales: { x: xCat(), y: Object.assign(yEuro(), { beginAtZero: false, ticks: { padding: 8, maxTicksLimit: 5, callback: v => eur0(v) } }) }, plugins: { tooltip: ttEur } } });
 }
 
 /* --- 10/12/2026: anno per anno, vendite --- */
@@ -4894,29 +5047,20 @@ function annoPerAnno(C) {
   return { anni: lista, mesi, dd, mMeglio: ord[0] || null, mPeggio: ord[ord.length - 1] || null,
     migliore: cand.length ? cand.reduce((a, b) => b.r > a.r ? b : a) : null };
 }
-function cardAnnoPerAnno(AP, fmtP) {
-  if (!AP.anni.length) return null;
-  const kOggiAP = kDi(S.rend.oggi);
-  const col = x => x === null ? '' : x >= 0 ? 't-verde' : 't-arancio';
-  return card('span2', el('p', { class: 'ct' }, 'Anno per anno'),
-    el('p', { class: 'cs' }, 'Rendimento del portafoglio senza contare i versamenti, confrontato con il prezzo di MSCI World (SWDA) nello stesso periodo. Lo scarto è in punti percentuali.'),
-    el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl tbl--stretta rend-anni' },
-      el('thead', null, el('tr', null, ['Anno', 'Guadagno', 'Tuo', 'MSCI World', 'Scarto'].map(h => el('th', null, h)))),
-      el('tbody', null, AP.anni.slice().reverse().map(a => el('tr', null,
-        el('td', null, el('b', null, String(a.anno)), a.parziale ? el('div', { class: 'hint' }, a.anno === Math.floor(kOggiAP / 12) ? 'in corso' : a.mesi + (a.mesi === 1 ? ' mese' : ' mesi')) : null),
-        el('td', { class: col(a.g) }, signed(a.g)),
-        el('td', { class: col(a.r) }, el('b', null, fmtP(a.r * 100))),
-        el('td', null, a.bench === null ? '—' : fmtP(a.bench * 100)),
-        el('td', { class: a.bench === null ? '' : col(a.r - a.bench) }, a.bench === null ? '—' : (a.r >= a.bench ? '+' : '−') + Math.abs((a.r - a.bench) * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' pt')))))),
-    el('div', { class: 'rend-estremi' },
-      AP.mMeglio ? el('span', null, 'Mese migliore ', el('b', { class: 't-verde' }, etichettaMese(AP.mMeglio.k) + ' ' + fmtP(AP.mMeglio.r * 100))) : null,
-      AP.mPeggio && AP.mPeggio.r < 0 ? el('span', null, 'Mese peggiore ', el('b', { class: 't-arancio' }, etichettaMese(AP.mPeggio.k) + ' ' + fmtP(AP.mPeggio.r * 100))) : null,
-      AP.dd ? el('span', null, 'Calo massimo ', el('b', { class: 't-arancio' }, fmtP(AP.dd.v * 100)), ' (' + etichettaMese(AP.dd.da) + ' → ' + etichettaMese(AP.dd.a) + ')') : null),
-    el('p', { class: 'note' }, 'Calcolato con i prezzi di fine mese: un calo durato pochi giorni dentro un mese non si vede. Gli anni incompleti partono dal primo versamento o arrivano a oggi.'));
+function tabellaAnni(AP, fmtP) {
+  const kOggiAP = kDi(S.rend.oggi), col = x => x === null ? '' : x >= 0 ? 't-verde' : 't-arancio';
+  return el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl tbl--stretta rend-anni' },
+    el('thead', null, el('tr', null, ['Anno', 'Guadagno', 'Tuo', 'MSCI World', 'Scarto'].map(h => el('th', null, h)))),
+    el('tbody', null, AP.anni.slice().reverse().map(a => el('tr', null,
+      el('td', null, el('b', null, String(a.anno)), a.parziale ? el('div', { class: 'hint' }, a.anno === Math.floor(kOggiAP / 12) ? 'in corso' : a.mesi + (a.mesi === 1 ? ' mese' : ' mesi')) : null),
+      el('td', { class: col(a.g) }, signed(a.g)),
+      el('td', { class: col(a.r) }, el('b', null, fmtP(a.r * 100))),
+      el('td', null, a.bench === null ? '—' : fmtP(a.bench * 100)),
+      el('td', { class: a.bench === null ? '' : col(a.r - a.bench) }, a.bench === null ? '—' : (a.r >= a.bench ? '+' : '−') + Math.abs((a.r - a.bench) * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' pt'))))));
 }
 function cardVendite(C, fmtP) {
   const V = C.vendite.slice().reverse();
-  return card('span2', el('p', { class: 'ct' }, 'Vendite'),
+  return card('', el('p', { class: 'ct' }, 'Vendite'),
     el('p', { class: 'cs' }, 'Ogni vendita con il guadagno o la perdita rispetto al prezzo medio di carico (commissioni comprese)'),
     V.length ? el('div', { class: 'rend-titoli' }, V.map(v => el('div', { class: 'voce' },
       el('span', { class: 'rend-peso' + (v.plus < 0 ? ' rend-peso--perdita' : '') }, v.plus >= 0 ? '+' : '−'),
@@ -4993,12 +5137,26 @@ function renderTasse() {
   const tipi = Object.entries(FISCO_TIPI);
   const scadenzaVicina = F.zaino.filter(c => c.anno + 4 <= y + 1);
   const recuperabili = F.posizioni.filter(p => p.tipo !== 'fondo' && p.lat > 0);
+  const bollo = qui.bollo || 0, totY = qui.imposta + bollo;
+  // 10/12/2026: linea del tempo dello zainetto: da 4 anni fa a 4 anni avanti
+  const anniTl = []; for (let k = y - 4; k <= y + 4; k++) anniTl.push(k);
+  const nate = {}, scade = {}; F.zaino.forEach(c => { nate[c.anno] = (nate[c.anno] || 0) + c.residuo; scade[c.anno + 4] = (scade[c.anno + 4] || 0) + c.residuo; });
+  const usate = {}; F.anni.forEach(a => { if (a.minus) usate[a.anno] = a.minus; });
+  const linea = el('div', { class: 'zaino-tl', role: 'img', 'aria-label': 'Zainetto: ' + (F.zaino.length ? F.zaino.map(c => eur0(c.residuo) + ' del ' + c.anno + ' scadono il ' + scadeA(c)).join(', ') : 'vuoto') },
+    anniTl.map(k => { const tipo = k === y ? 'oggi' : scade[k] ? 'scade' : (nate[k] || usate[k]) ? 'nasce' : '';
+      return el('div', { class: 'zaino-tl__anno' + (tipo ? ' zaino-tl__anno--' + tipo : '') }, el('span', { class: 'zaino-tl__punto' }), el('span', { class: 'zaino-tl__y' }, String(k).slice(2)),
+        el('span', { class: 'zaino-tl__nota' }, tipo === 'oggi' ? 'oggi' : scade[k] ? 'scade ' + eur0(scade[k]) : nate[k] ? '−' + eur0(nate[k]) : usate[k] ? 'usate' : '')); }));
   fill(box, [
+    el('section', { class: 'tessera tasse-hero', style: 'margin-top:12px' },
+      el('div', { class: 'etichetta' }, 'Tasse ' + y + ', stimate'),
+      el('div', { class: 'cifra inv-hero__cifra' }, eur0(totY)),
+      totY > 0 ? el('div', { class: 'tit-pesi', 'aria-hidden': 'true' }, qui.imposta > 0 ? el('span', { style: 'flex:' + qui.imposta + ';background:var(--arancio)' }) : null, bollo > 0 ? el('span', { style: 'flex:' + bollo + ';background:var(--giallo)' }) : null) : null,
+      el('div', { class: 'tit-pesi__leg' }, el('span', null, el('i', { style: 'background:var(--arancio)' }), 'sulle plusvalenze ' + eur0(qui.imposta)), el('span', null, el('i', { style: 'background:var(--giallo)' }), 'bollo ' + eur0(bollo)))),
     el('div', { class: 'kpis', style: 'margin-top:12px' },
       kpi('Plusvalenze ' + y, eur0(qui.plus + qui.plusFondi), qui.plusFondi ? 'di cui ETF e fondi ' + eur0(qui.plusFondi) : 'vendite di quest\'anno'),
       kpi('Minusvalenze ' + y, eur0(qui.minus), qui.comp ? 'compensate ' + eur0(qui.comp) : 'vanno nello zainetto'),
-      kpi('Imposta stimata ' + y, eur0(qui.imposta), 'più bollo ' + eur0(qui.bollo || 0)),
-      kpi('Zainetto', eur0(F.zainoTot), F.zaino.length ? 'il primo scade il ' + scadeA(F.zaino[0]) : 'nessuna minusvalenza da usare')),
+      kpi('Zainetto', eur0(F.zainoTot), F.zaino.length ? 'il primo scade il ' + scadeA(F.zaino[0]) : 'nessuna minusvalenza da usare'),
+      kpi('Se vendessi tutto', eur0(F.impOggi), 'tasse sui guadagni latenti')),
     el('div', { class: 'an-grid two' },
       card('span2', el('p', { class: 'ct' }, 'Anno per anno'),
         el('p', { class: 'cs' }, 'Dalle vendite registrate nel foglio, in ordine di data, come le conta il broker'),
@@ -5010,6 +5168,7 @@ function renderTasse() {
           el('p', { class: 'note' }, 'Nessuna vendita registrata.')),
       card('', el('p', { class: 'ct' }, 'Zainetto delle minusvalenze'),
         el('p', { class: 'cs' }, 'Le perdite si recuperano con i guadagni di azioni, obbligazioni ed ETC entro il quarto anno dopo. I guadagni di ETF e fondi non le usano.'),
+        linea,
         F.zaino.length ? el('div', { class: 'rend-titoli' }, F.zaino.map(c => el('div', { class: 'voce' },
           el('span', { class: 'rend-peso rend-peso--perdita' }, String(c.anno).slice(2)),
           el('div', { class: 'voce__testi' }, el('div', { class: 'voce__titolo' }, 'Minusvalenze ' + c.anno + (c.fuori ? ' (inserite a mano)' : '')),
@@ -5064,6 +5223,13 @@ function rataPerObiettivo(v0, obiettivo, rendAnno, n) {
   const i = Math.pow(1 + rendAnno, 1 / 12) - 1, f = Math.pow(1 + i, n);
   return i ? (obiettivo - v0 * f) * i / (f - 1) : (obiettivo - v0) / n;
 }
+// 10/12/2026: pesi e piano con i cursori: trascinando si aggiornano numeri e grafico, lasciando si salva
+function cursore(attr) {
+  const r = el('input', Object.assign({ type: 'range', class: 'cursore' }, attr));
+  const dipingi = () => { const v = (Number(r.value) - Number(r.min)) / ((Number(r.max) - Number(r.min)) || 1) * 100; r.style.setProperty('--pieno', v + '%'); };
+  const su = r.oninput; r.oninput = e => { dipingi(); if (su) su(e); }; dipingi();
+  return r;
+}
 function renderPiano() {
   const box = $('pianoBody'); if (!box) return;
   if (!S.rend) { fill(box, [sagome()]); return; }
@@ -5072,72 +5238,92 @@ function renderPiano() {
   const campi = [['tipologia', 'Tipologia'], ['area', 'Area'], ['settore', 'Settore']];
   const m = {}; C.titoli.forEach(t => { if (t.valore > 0) m[t[P.campo]] = (m[t[P.campo]] || 0) + t.valore; });
   const gruppi = Object.entries(m).sort((a, b) => b[1] - a[1]).map(([nome, valore]) => ({ nome, valore }));
-  const pesi = P.pesi[P.campo] || {};
-  const haPesi = gruppi.some(g => pesi[g.nome] !== undefined);
-  // senza pesi salvati propongo quelli di oggi arrotondati
-  if (!haPesi) gruppi.forEach(g => { pesi[g.nome] = C.valore ? Math.round(g.valore / C.valore * 100) : 0; });
-  const sommaPesi = gruppi.reduce((s, g) => s + (Number(pesi[g.nome]) || 0), 0);
-  const versamento = parseNum(String(P.versamento || '')) || 0;
-  const div = versamento > 0 && sommaPesi === 100 ? dividiVersamento(gruppi, pesi, versamento) : null;
+  const salvati = P.pesi[P.campo] || {}, haPesi = gruppi.some(g => salvati[g.nome] !== undefined);
+  const pesi = {}; gruppi.forEach(g => { pesi[g.nome] = haPesi ? Number(salvati[g.nome]) || 0 : (C.valore ? Math.round(g.valore / C.valore * 100) : 0); });
+  const versamento = () => parseNum(String(P.versamento || '')) || 0;
+  // righe dei pesi: le scritte si aggiornano mentre trascini
+  const scritte = gruppi.map(() => ({ val: el('b'), sotto: el('div', { class: 'voce__sotto' }) }));
+  const somma = el('div', { class: 'piano-somma' });
+  const aggiornaPesi = () => {
+    const tot = gruppi.reduce((s, g) => s + pesi[g.nome], 0), ok = tot === 100;
+    const div = ok && versamento() > 0 ? dividiVersamento(gruppi, pesi, versamento()) : null;
+    gruppi.forEach((g, i) => {
+      const ora = C.valore ? g.valore / C.valore * 100 : 0, scarto = C.valore * pesi[g.nome] / 100 - g.valore;
+      scritte[i].val.textContent = pesi[g.nome] + '%' + (div ? ' · compra ' + eur0(div[i]) : '');
+      scritte[i].sotto.textContent = 'oggi ' + Math.round(ora) + '% · ' + eur0(g.valore) + (ok && Math.abs(scarto) >= 1 ? ' · ' + (scarto > 0 ? 'mancano ' : 'in più ') + eur0(Math.abs(scarto)) : '');
+    });
+    somma.className = 'piano-somma ' + (ok ? 't-verde' : 't-giallo');
+    somma.textContent = 'Totale pesi obiettivo: ' + tot + '%' + (ok ? '' : ' (deve fare 100%)');
+  };
+  const salvaPesi = () => { P.pesi[P.campo] = Object.assign({}, pesi); salvaPiano(P); };
   const righe = gruppi.map((g, i) => {
-    const ora = C.valore ? g.valore / C.valore * 100 : 0, obi = Number(pesi[g.nome]) || 0, scarto = C.valore * obi / 100 - g.valore;
-    const inp = el('input', { class: 'input piano-peso', inputmode: 'decimal', value: String(obi).replace('.', ','), 'aria-label': 'Peso obiettivo di ' + g.nome,
-      onchange: e => { const n = parseNum(e.target.value); const pp = Object.assign({}, pesi); gruppi.forEach(x => { if (pp[x.nome] === undefined) pp[x.nome] = 0; }); pp[g.nome] = isFinite(n) ? Math.max(0, Math.min(100, n)) : 0; P.pesi[P.campo] = pp; salvaPiano(P); } });
-    return el('div', { class: 'voce piano-riga' },
-      el('div', { class: 'voce__testi' }, el('div', { class: 'voce__titolo' }, g.nome),
-        el('div', { class: 'voce__sotto' }, 'oggi ' + Math.round(ora) + '% · ' + eur0(g.valore) + (sommaPesi === 100 && Math.abs(scarto) >= 1 ? ' · ' + (scarto > 0 ? 'mancano ' : 'in più ') + eur0(Math.abs(scarto)) : '')),
-        el('div', { class: 'piano-barra' }, el('span', { style: 'width:' + Math.min(100, ora) + '%' }), el('i', { style: 'left:' + Math.min(100, obi) + '%' }))),
-      el('label', { class: 'piano-obi' }, inp, el('span', null, '%')),
-      div ? el('div', { class: 'piano-compra' }, el('div', { class: 'etichetta' }, 'compra'), el('b', null, eur0(div[i]))) : null);
+    const col = 'var(' + COLORI_ALLOC[i % COLORI_ALLOC.length] + ')';
+    return el('div', { class: 'piano-riga', style: '--colore:' + col },
+      el('div', { class: 'piano-riga__testa' }, el('span', { class: 'voce__titolo' }, g.nome), scritte[i].val),
+      cursore({ min: 0, max: 100, step: 1, value: pesi[g.nome], 'aria-label': 'Peso obiettivo di ' + g.nome,
+        oninput: e => { pesi[g.nome] = Number(e.target.value); aggiornaPesi(); }, onchange: salvaPesi }),
+      scritte[i].sotto);
   });
   const inVers = el('input', { class: 'input', inputmode: 'decimal', placeholder: 'Es. 500', value: P.versamento ? String(P.versamento).replace('.', ',') : '', 'aria-label': 'Prossimo versamento in euro',
     onchange: e => { P.versamento = parseNum(e.target.value) || ''; salvaPiano(P); } });
-  // piano di accumulo: il versamento mensile proposto è la media degli ultimi 12 mesi
+  // piano di accumulo
   const se = C.serie, ult = se.slice(-13);
   const mediaMese = ult.length > 1 ? Math.max(0, (ult[ult.length - 1].versato - ult[0].versato) / (ult.length - 1)) : 0;
-  const mensile = P.mensile !== null && P.mensile !== '' ? Number(P.mensile) : Math.round(mediaMese / 10) * 10;
-  const rend = Number(P.rend) / 100, anni = Math.max(1, Math.min(50, Number(P.anni) || 20)), n = anni * 12, obiettivo = Number(P.obiettivo) || 0;
-  const centro = proiezione(C.valore, mensile, rend, n), basso = proiezione(C.valore, mensile, rend - 0.02, n), alto = proiezione(C.valore, mensile, rend + 0.02, n);
-  const versati = centro.map((_, k) => C.valore + mensile * k);
-  const kOggi = kDi(C.oggi), arrivo = obiettivo ? centro.findIndex(v => v >= obiettivo) : -1;
-  const rata = obiettivo ? rataPerObiettivo(C.valore, obiettivo, rend, n) : null;
-  const numero = (k, etichetta, val, suff) => el('label', { class: 'campo' }, el('span', { class: 'etichetta' }, etichetta),
-    el('input', { class: 'input', inputmode: 'decimal', value: val === '' || val === null ? '' : String(val).replace('.', ','), placeholder: suff || '',
-      onchange: e => { const x = parseNum(e.target.value); P[k] = isFinite(x) ? x : (k === 'mensile' ? null : ''); salvaPiano(P); } }));
+  const A = { mensile: P.mensile !== null && P.mensile !== '' ? Number(P.mensile) : Math.round(mediaMese / 10) * 10, rend: Number(P.rend), anni: Math.max(1, Math.min(40, Number(P.anni) || 20)), obiettivo: Number(P.obiettivo) || 0 };
+  const kOggi = kDi(C.oggi), kpiBox = el('div', { class: 'kpis', style: 'margin:12px 0' });
+  const calcola = () => {
+    const n = A.anni * 12, r = A.rend / 100;
+    const centro = proiezione(C.valore, A.mensile, r, n), basso = proiezione(C.valore, A.mensile, r - 0.02, n), alto = proiezione(C.valore, A.mensile, r + 0.02, n);
+    const versati = centro.map((_, k) => C.valore + A.mensile * k);
+    const arrivo = A.obiettivo ? centro.findIndex(v => v >= A.obiettivo) : -1, rata = A.obiettivo ? rataPerObiettivo(C.valore, A.obiettivo, r, n) : null;
+    const passo = Math.max(1, Math.round(n / 60)), idx = []; for (let k = 0; k <= n; k += passo) idx.push(k); if (idx[idx.length - 1] !== n) idx.push(n);
+    return { n, centro, basso, alto, versati, arrivo, rata, idx };
+  };
+  const dati = X => ({ labels: X.idx.map(k => etichettaMese(kOggi + k)), datasets: [
+    lineDs('Fascia alta', X.idx.map(k => Math.round(X.alto[k])), 'transparent', { fill: '+1', backgroundColor: 'rgba(38,168,138,.22)', pointHoverRadius: 0, order: 3 }),
+    lineDs('Fascia bassa', X.idx.map(k => Math.round(X.basso[k])), 'transparent', { pointHoverRadius: 0, order: 3 }),
+    lineDs('Valore stimato', X.idx.map(k => Math.round(X.centro[k])), css('--teal'), { borderWidth: 3, order: 0 }),
+    lineDs('Versato', X.idx.map(k => Math.round(X.versati[k])), css('--muted'), { borderDash: [5, 4] })].concat(A.obiettivo ? [lineDs('Obiettivo', X.idx.map(() => A.obiettivo), css('--giallo'), { borderDash: [3, 3], borderWidth: 1.5 })] : []) });
+  const scriviKpi = X => fill(kpiBox, [
+    kpi('Tra ' + A.anni + (A.anni === 1 ? ' anno' : ' anni'), eur0(X.centro[X.n]), 'da ' + eur0(X.basso[X.n]) + ' a ' + eur0(X.alto[X.n])),
+    kpi('Di cui versato', eur0(X.versati[X.n]), 'valore di oggi + versamenti'),
+    A.obiettivo ? kpi('Obiettivo ' + eur0(A.obiettivo), X.arrivo >= 0 ? etichettaMese(kOggi + X.arrivo) : 'non raggiunto', X.arrivo >= 0 ? 'tra ' + (X.arrivo >= 12 ? Math.floor(X.arrivo / 12) + (X.arrivo >= 24 ? ' anni' : ' anno') + (X.arrivo % 12 ? ' e ' + (X.arrivo % 12) + ' mesi' : '') : X.arrivo + ' mesi') : 'in ' + A.anni + ' anni') : null,
+    A.obiettivo ? kpi('Per arrivarci in ' + A.anni + ' anni', X.rata > 0 ? eur0(X.rata) + '/mese' : 'ci sei già', X.rata > 0 ? (X.rata > A.mensile ? eur0(X.rata - A.mensile) + ' in più di ora' : 'meno di quanto versi') : '') : null]);
+  const aggiornaAccumulo = () => { const X = calcola(); scriviKpi(X); const c = S.charts.pianoChart; if (c) { const d = dati(X); c.data.labels = d.labels; d.datasets.forEach((ds, i) => { if (c.data.datasets[i]) c.data.datasets[i].data = ds.data; }); c.update('none'); } };
+  const salvaAccumulo = () => { P.mensile = A.mensile; P.rend = A.rend; P.anni = A.anni; store.set('pianoInv', P); };
+  const regola = (k, etichetta, min, max, step, fmt) => {
+    const val = el('b', null, fmt(A[k]));
+    return el('div', { class: 'piano-riga', style: '--colore:var(--teal)' },
+      el('div', { class: 'piano-riga__testa' }, el('span', { class: 'voce__titolo' }, etichetta), val),
+      cursore({ min, max, step, value: A[k], 'aria-label': etichetta, oninput: e => { A[k] = Number(e.target.value); val.textContent = fmt(A[k]); aggiornaAccumulo(); }, onchange: salvaAccumulo }));
+  };
+  const inObi = el('input', { class: 'input', inputmode: 'decimal', placeholder: 'Es. 100000', value: A.obiettivo ? String(A.obiettivo) : '', 'aria-label': 'Obiettivo in euro',
+    onchange: e => { const x = parseNum(e.target.value); P.obiettivo = isFinite(x) && x > 0 ? x : ''; salvaAccumulo(); salvaPiano(P); } });
   fill(box, [
     el('div', { class: 'an-grid two' },
-      card('span2', el('p', { class: 'ct' }, 'Ribilanciamento'),
+      card('', el('p', { class: 'ct' }, 'Ribilanciamento'),
         el('p', { class: 'cs' }, 'Scegli i pesi che vuoi avere: ti dico cosa comprare col prossimo versamento per avvicinarti, senza vendere'),
         el('div', { class: 'segmenti segmenti--teal', style: 'margin-bottom:12px' }, campi.map(([k, t]) =>
           el('button', { type: 'button', 'aria-pressed': P.campo === k ? 'true' : 'false', onclick: () => { P.campo = k; salvaPiano(P); } }, t))),
-        gruppi.length ? el('div', { class: 'rend-titoli' }, righe) : el('p', { class: 'note' }, 'Nessun titolo in portafoglio.'),
-        el('div', { class: 'piano-somma ' + (sommaPesi === 100 ? 't-verde' : 't-giallo') }, 'Totale pesi obiettivo: ' + sommaPesi + '%' + (sommaPesi === 100 ? '' : ' (deve fare 100%)')),
-        el('div', { class: 'fila', style: 'flex-wrap:nowrap;margin-top:10px' }, el('label', { class: 'campo', style: 'flex:1' }, el('span', { class: 'etichetta' }, 'Prossimo versamento (€)'), inVers)),
-        !haPesi ? el('p', { class: 'note' }, 'Ho messo come obiettivo i pesi di oggi: cambiali e restano salvati su questo dispositivo.') : null),
-      card('span2', el('p', { class: 'ct' }, 'Piano di accumulo'),
+        gruppi.length ? el('div', { class: 'piano-righe' }, righe) : el('p', { class: 'note' }, 'Nessun titolo in portafoglio.'),
+        somma,
+        el('label', { class: 'campo', style: 'margin-top:10px' }, el('span', { class: 'etichetta' }, 'Prossimo versamento (€)'), inVers),
+        !haPesi ? el('p', { class: 'note' }, 'Ho messo come obiettivo i pesi di oggi: spostali e restano salvati su questo dispositivo.') : null),
+      card('', el('p', { class: 'ct' }, 'Piano di accumulo'),
         el('p', { class: 'cs' }, 'Quanto potrebbe valere il portafoglio continuando a versare ogni mese. La fascia va da 2 punti in meno a 2 in più del rendimento scelto.'),
-        el('div', { class: 'piano-campi' },
-          numero('mensile', 'Versamento al mese (€)', mensile, 'media ultimi 12 mesi'),
-          numero('rend', 'Rendimento annuo (%)', P.rend),
-          numero('anni', 'Anni', anni),
-          numero('obiettivo', 'Obiettivo (€, facoltativo)', P.obiettivo, 'Es. 100000')),
-        el('div', { class: 'kpis', style: 'margin:12px 0' },
-          kpi('Tra ' + anni + (anni === 1 ? ' anno' : ' anni'), eur0(centro[n]), 'da ' + eur0(basso[n]) + ' a ' + eur0(alto[n])),
-          kpi('Di cui versato', eur0(versati[n]), 'valore di oggi + versamenti'),
-          obiettivo ? kpi('Obiettivo', arrivo >= 0 ? etichettaMese(kOggi + arrivo) : 'non raggiunto', arrivo >= 0 ? 'tra ' + (arrivo >= 12 ? Math.floor(arrivo / 12) + (arrivo >= 24 ? ' anni' : ' anno') + (arrivo % 12 ? ' e ' + (arrivo % 12) + ' mesi' : '') : arrivo + ' mesi') : 'in ' + anni + ' anni') : null,
-          obiettivo ? kpi('Per arrivarci in ' + anni + ' anni', rata > 0 ? eur0(rata) + '/mese' : 'ci sei già', rata > 0 ? (rata > mensile ? eur0(rata - mensile) + ' in più di ora' : 'meno di quanto versi') : '') : null),
-        legenda([{ t: 'Valore stimato', col: 'var(--teal)' }, { t: 'Versato', col: 'var(--muted)', dash: 1 }, { t: 'Fascia ±2 punti', col: 'rgba(38,168,138,.35)', bar: 1 }].concat(obiettivo ? [{ t: 'Obiettivo', col: 'var(--giallo)', dash: 1 }] : [])),
+        el('div', { class: 'piano-righe' },
+          regola('mensile', 'Al mese', 0, Math.max(3000, Math.ceil(A.mensile * 2 / 100) * 100), 10, v => eur0(v)),
+          regola('rend', 'Rendimento annuo', 0, 12, 0.5, v => v.toLocaleString('it-IT') + '%'),
+          regola('anni', 'Anni', 1, 40, 1, v => v + (v === 1 ? ' anno' : ' anni'))),
+        el('label', { class: 'campo', style: 'margin-top:10px' }, el('span', { class: 'etichetta' }, 'Obiettivo (€, facoltativo)'), inObi),
+        kpiBox,
+        legenda([{ t: 'Valore stimato', col: 'var(--teal)' }, { t: 'Versato', col: 'var(--muted)', dash: 1 }, { t: 'Fascia ±2 punti', col: 'rgba(38,168,138,.35)', bar: 1 }].concat(A.obiettivo ? [{ t: 'Obiettivo', col: 'var(--giallo)', dash: 1 }] : [])),
         chartBox('pianoChart', true),
         el('p', { class: 'note' }, 'Il rendimento è un\'ipotesi costante, al lordo di tasse e inflazione: i mercati non salgono in linea retta. Per un portafoglio molto azionario il 5% è un\'ipotesi prudente sul lungo periodo, non una promessa.')))
   ]);
-  const passo = Math.max(1, Math.round(n / 60)), idx = []; for (let k = 0; k <= n; k += passo) idx.push(k); if (idx[idx.length - 1] !== n) idx.push(n);
-  const r0 = x => Math.round(x);
-  makeChart('pianoChart', { type: 'line', data: { labels: idx.map(k => etichettaMese(kOggi + k)), datasets: [
-    lineDs('Fascia alta', idx.map(k => r0(alto[k])), 'transparent', { fill: '+1', backgroundColor: 'rgba(38,168,138,.22)', pointHoverRadius: 0, order: 3 }),
-    lineDs('Fascia bassa', idx.map(k => r0(basso[k])), 'transparent', { pointHoverRadius: 0, order: 3 }),
-    lineDs('Valore stimato', idx.map(k => r0(centro[k])), css('--teal'), { borderWidth: 3, order: 0 }),
-    lineDs('Versato', idx.map(k => r0(versati[k])), css('--muted'), { borderDash: [5, 4] })].concat(obiettivo ? [lineDs('Obiettivo', idx.map(() => obiettivo), css('--giallo'), { borderDash: [3, 3], borderWidth: 1.5 })] : []) },
-    options: optsIndex() });
+  aggiornaPesi();
+  const X = calcola(); scriviKpi(X);
+  makeChart('pianoChart', { type: 'line', data: dati(X), options: optsIndex() });
 }
 
 /* ======================= SALUTE DEI DATI (08/12/2026) ======================= */
@@ -5844,7 +6030,7 @@ function applyTheme(t, salva) {
   coloreBarra();
   document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === t));
   if (S.view.indexOf('an-') === 0) renderAn();
-  if (/^st[345]$/.test(S.view)) rendiInvestimenti();
+  if (/^st[34567]$/.test(S.view)) rendiInvestimenti();
   if (S.view === 'cerca') renderCerca();
   if (['and', 'cmp', 'pat'].indexOf(S.view) >= 0) renderStatsViews(); // i grafici leggono i colori al momento del disegno
 }
