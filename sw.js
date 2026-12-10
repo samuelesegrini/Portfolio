@@ -1,7 +1,7 @@
 /* Service worker: rende l'app installabile e apribile anche offline (i dati restano quelli salvati). */
-const CACHE = 'finanze-v36';
+const CACHE = 'finanze-v76';
 // I file con ?v=N devono avere lo stesso numero usato in index.html (aggiornarli insieme a ogni rilascio)
-const SHELL = ['./', 'index.html', 'styles.css?v=39', 'app.js?v=44', 'vendor/chart.umd.min.js', 'vendor/xlsx.mini.min.js', 'manifest.webmanifest',
+const SHELL = ['./', 'index.html', 'styles.css?v=40', 'demo.js?v=2', 'app.js?v=76', 'ds/ds.css?v=1', 'ds/app.css?v=34', 'ds/icone.js?v=2', 'vendor/chart.umd.min.js', 'vendor/xlsx.mini.min.js', 'vendor/fonts/inter.woff2', 'vendor/fonts/fraunces.woff2', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 const ATTESA_RETE = 4000;
 const CONDIVISI = 'finanze-condivisi'; // file ricevuti con "Condividi → Finanze" (letti da app.js) // con rete lenta, dopo 4 secondi si usa la copia salvata

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const radice = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(radice, 'dist');
-const FILE = ['index.html', 'styles.css', 'app.js', 'archivio.js', 'manifest.webmanifest', 'icons', 'vendor'];
+const FILE = ['index.html', 'styles.css', 'app.js', 'demo.js', 'archivio.js', 'manifest.webmanifest', 'icons', 'vendor', 'ds'];
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);

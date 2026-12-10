@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0W3AKH5Q6UnhruxMA1pc9FbbbfUgDdDNSgOPZqc4LVw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <!-- 08/12/2026: la pagina può caricare codice solo da sé stessa e parlare solo con lo script di Google (09/12/2026: e, nell'app Tauri, con la parte in Rust: ipc:) -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" id="themeColor" content="#f4f5f7">
+<meta name="theme-color" id="themeColor" content="#f2f1ec">
 <script>
   // applica subito il tema scelto, prima di disegnare la pagina (niente lampo di colore)
   try { var t = JSON.parse(localStorage.getItem('fin_theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -15,14 +15,20 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=39">
+<link rel="stylesheet" href="styles.css?v=40">
+<!-- 09/12/2026: design system "scuro caldo" (ds/) e il suo adattamento alle viste esistenti -->
+<link rel="stylesheet" href="ds/ds.css?v=1">
+<link rel="stylesheet" href="ds/app.css?v=34">
 </head>
-<body>
+<body class="ds in-home">
+<div id="provaBarra" class="prova-barra hidden" role="status"><span><b>Modalità prova</b> · dati inventati, il tuo foglio non viene toccato</span><button id="provaEsci" type="button">Esci</button></div>
 
 <!-- ============ ACCESSO (08/12/2026) ============ -->
 <section id="lock" class="lock hidden" aria-label="Accesso">
   <div class="lock-box">
-    <div class="lock-logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+    <!-- 09/12/2026: il lucchetto del set di icone del design scuro caldo -->
+    <div id="lockPunti" class="onb-punti hidden" aria-hidden="true"></div>
+    <div id="lockIcona" class="lock-icona" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 32 32" aria-hidden="true"><path d="M10.5 15v-4a5.5 5.5 0 0 1 11 0v4" fill="none" stroke-width="3.6" stroke-linecap="round" style="stroke:var(--giallo-scuro)"/><rect x="6" y="14" width="20" height="15" rx="4.5" style="fill:var(--giallo)"/><circle cx="16" cy="20" r="2.4" style="fill:var(--ico-buco)"/><rect x="14.8" y="20.5" width="2.4" height="4.5" rx="1.2" style="fill:var(--ico-buco)"/></svg></div>
     <h2 id="lockTitle">Finanze</h2>
     <p id="lockSub"></p>
     <form id="lockForm" autocomplete="on">
@@ -30,6 +36,7 @@
       <input id="lockUser" class="f" autocomplete="username" autocapitalize="off" spellcheck="false">
       <label class="lbl" for="lockPwd">Password</label>
       <input id="lockPwd" class="f" type="password" autocomplete="current-password">
+      <div id="pwdForza" class="forza hidden" aria-live="polite"><div class="forza__barre"><span></span><span></span><span></span><span></span></div><span class="forza__testo"></span></div>
       <div id="lockPwd2Box" class="hidden">
         <label class="lbl" for="lockPwd2">Ripeti la password</label>
         <input id="lockPwd2" class="f" type="password" autocomplete="new-password">
@@ -39,7 +46,16 @@
     <button id="lockBio" class="btn ghost hidden" type="button">Sblocca con l'impronta</button>
     <div id="lockOffer" class="hidden">
       <button id="lockOfferSi" class="btn" type="button">Attiva l'impronta</button>
-      <button id="lockOfferNo" class="btn ghost" type="button">No, grazie</button>
+      <button id="lockOfferNo" class="btn ghost" type="button">Non ora</button>
+    </div>
+    <!-- 09/12/2026: primo avvio, passo 4: chiaro o scuro -->
+    <div id="lockTema" class="hidden">
+      <div class="temi">
+        <button type="button" class="tema-scelta" data-v="auto"><span class="tema-scelta__anteprima tema-scelta--auto"><i></i><i></i><i></i></span>Automatico</button>
+        <button type="button" class="tema-scelta" data-v="light"><span class="tema-scelta__anteprima tema-scelta--chiaro"><i></i><i></i><i></i></span>Chiaro</button>
+        <button type="button" class="tema-scelta" data-v="dark"><span class="tema-scelta__anteprima tema-scelta--scuro"><i></i><i></i><i></i></span>Scuro</button>
+      </div>
+      <button id="lockInizia" class="btn" type="button">Inizia</button>
     </div>
     <p id="lockMsg" class="lock-msg" role="alert"></p>
   </div>
@@ -50,6 +66,7 @@
   <button id="setupBack" class="back-btn hidden" type="button" aria-label="Torna all'app">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Indietro
   </button>
+  <div id="setupOnb" class="hidden"><div class="onb-punti" aria-hidden="true"><span class="attivo"></span><span></span><span></span><span></span></div><div id="setupIcona" class="lock-icona" aria-hidden="true"></div></div>
   <h2 id="setupTitle">Collega i tuoi dati</h2>
   <p>Inserisci l'indirizzo dell'App web di Apps Script e la chiave generata con <code>creaChiave()</code>. Restano salvati solo su questo dispositivo.</p>
   <label for="cfgUrl">URL App web</label>
@@ -59,6 +76,7 @@
   <div style="margin-top:20px" class="stack">
     <button id="cfgSave" class="btn">Collega</button>
     <button id="cfgCancel" class="btn ghost hidden">Torna all'app</button>
+    <button id="cfgProva" class="btn ghost" type="button">Prova con dati di esempio</button>
   </div>
   <p id="cfgMsg" class="note"></p>
   <div class="setup-theme">
@@ -91,20 +109,24 @@
 <!-- ============ APP ============ -->
 <div id="app" class="hidden">
   <header class="top">
-    <button id="btnMenu" class="icon-btn" title="Menu" aria-label="Apri menu" aria-controls="drawer" aria-expanded="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-    </button>
-    <h1 id="title">Nuova operazione</h1>
+    <!-- 09/12/2026: niente hamburger: l'avatar apre il profilo con gli strumenti -->
+    <button id="btnBack" class="tasto-tondo hidden" type="button" aria-label="Indietro"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button id="btnMenu" class="avatar" type="button" title="Profilo e strumenti" aria-label="Profilo e strumenti" aria-controls="drawer" aria-expanded="false">S</button>
+    <h1 id="title">Il mese</h1>
     <button id="btnRefresh" class="icon-btn" title="Aggiorna dati" aria-label="Aggiorna dati">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>
     </button>
   </header>
 
-  <nav class="nav" id="nav">
-    <button data-view="ins" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Inserisci</button>
-    <button data-view="and"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Andamento</button>
-    <button data-view="cmp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 4L3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4"/></svg>Confronto</button>
-    <button data-view="pat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Patrimonio</button>
+  <!-- 09/12/2026: barra in basso del design scuro caldo: Home · Movimenti · + · Analisi · Patrimonio -->
+  <nav class="barra-schede" id="nav" aria-label="Sezioni">
+    <button type="button" data-view="home" class="scheda scheda--home"><span data-icona="home"></span>Home</button>
+    <button type="button" data-view="mov" class="scheda scheda--movimenti"><span data-icona="mov"></span>Movimenti</button>
+    <button type="button" data-view="rapido" class="scheda-piu" aria-label="Nuova operazione"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg><span class="solo-desktop">Nuova operazione</span></button>
+    <button type="button" data-view="analisi" class="scheda scheda--analisi"><span data-icona="an"></span>Analisi</button>
+    <button type="button" data-view="pat" class="scheda scheda--patrimonio"><span data-icona="pat"></span>Patrimonio</button>
+    <!-- 09/12/2026: su schermo largo la barra diventa laterale e il profilo ha una sua voce in fondo -->
+    <button type="button" data-view="profilo" class="scheda scheda--profilo solo-desktop"><span class="avatar avatar--piccolo" id="navAvatar">S</span>Profilo e strumenti</button>
   </nav>
 
 
@@ -151,16 +173,45 @@
     </aside>
   </div>
 
+  <div id="foglioVelo" class="foglio-velo hidden" aria-hidden="true"></div>
   <main class="wrap">
+    <!-- ---------- HOME (09/12/2026): il mese in corso, cose da controllare, budget, ultime operazioni ---------- -->
+    <section id="v-home" class="view">
+      <div id="home" class="pagina pagina--con-barra"></div>
+    </section>
+    <!-- ---------- ANALISI (09/12/2026): Andamento e Confronto in cima, gli strumenti come tessere ---------- -->
+    <section id="v-analisi" class="view hidden">
+      <div id="analisi" class="pagina pagina--con-barra"></div>
+    </section>
+
+    <!-- ---------- IL MESE (09/12/2026): ogni mese è un capitolo, raccontato con i dati ---------- -->
+    <section id="v-mese" class="view hidden">
+      <div id="mese" class="mese"><div class="note">Caricamento…</div></div>
+    </section>
+
     <!-- ---------- INSERISCI ---------- -->
-    <section id="v-ins" class="view">
+    <!-- 09/12/2026: Movimenti (ricerca, coda, ultime per giorno) e inserimento rapido col tastierino -->
+    <section id="v-mov" class="view hidden"><div id="mov" class="pagina pagina--con-barra"></div></section>
+    <section id="v-rapido" class="view hidden"><div id="rapido" class="pagina pagina--rapido"></div></section>
+    <section id="v-profilo" class="view hidden"><div id="profilo" class="pagina"></div></section>
+    <section id="v-det" class="view hidden"><div id="det" class="pagina pagina--con-barra"></div></section>
+    <section id="v-chiusura" class="view hidden"><div id="chiusura" class="pagina"></div></section>
+    <section id="v-chiusa" class="view hidden"><div id="chiusa" class="pagina"></div></section>
+    <section id="v-carte" class="view hidden"><div id="carte" class="pagina"></div></section>
+    <section id="v-conto" class="view hidden"><div id="conto" class="pagina pagina--con-barra"></div></section>
+    <section id="v-fin" class="view hidden"><div id="fin" class="pagina pagina--con-barra"></div></section>
+    <section id="v-fin-nuovo" class="view hidden"><div id="finNuovo" class="pagina pagina--con-barra"></div></section>
+    <section id="v-fin-est" class="view hidden"><div id="finEst" class="pagina pagina--con-barra"></div></section>
+
+    <section id="v-ins" class="view hidden">
       <div class="grid form">
         <div class="stack">
           <div id="editBar" class="edit-bar hidden" role="status">
             <span id="editTxt"></span>
-            <button id="editCancel" class="link" type="button">Annulla</button>
+            <span class="edit-az"><button id="editDel" class="link edit-del" type="button">Elimina</button><button id="editCancel" class="link" type="button">Annulla</button></span>
           </div>
           <div class="card">
+            <p id="frase" class="frase" aria-live="polite"></p>
             <div class="seg big">
               <button id="sOut" class="out on">Uscita</button>
               <button id="sIn" class="in">Entrata</button>
@@ -204,7 +255,7 @@
           <button id="save" class="btn" disabled>Salva operazione</button>
           <div id="pending" class="pending hidden"></div>
         </div>
-        <div class="card">
+        <div class="card" id="insRecenti">
           <div class="l">Ultime operazioni</div>
           <div class="filters" style="margin:0 0 6px">
             <select id="recentConto" class="sel" aria-label="Filtra per conto"></select>
@@ -297,18 +348,10 @@
       </div>
 
       <div id="impReview" class="hidden">
-        <div class="card">
-          <div class="l"><span id="impFileName" style="text-transform:none;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><button class="link" id="impCancel">Annulla import</button></div>
-          <div class="kpis" id="impKpis"></div>
-          <div class="filters" style="margin:12px 0 0">
-            <div class="seg" id="impFilter"><button data-v="all" class="on">Tutti</button><button data-v="todo">Senza categoria</button><button data-v="dup">Doppioni</button></div>
-            <button class="chip sm" id="impSelAll">Seleziona tutti i nuovi</button>
-          </div>
-        </div>
-        <div id="impList" class="imp-list"></div>
+        <div id="impList" class="imp-auto"></div>
         <div class="imp-bar" id="impBar">
           <div class="imp-sum" id="impSum"></div>
-          <button id="impGo" class="btn" disabled>Importa</button>
+          <button id="impGo" class="bottone" disabled>Importa</button>
         </div>
       </div>
 
@@ -317,32 +360,29 @@
 
     <!-- ---------- CATEGORIE ---------- -->
     <section id="v-cat" class="view hidden">
-      <div class="kpis" id="catKpis"></div>
-      <div id="catIssues"></div>
-      <div class="card hidden" id="catAdd" style="margin-top:12px">
-        <div class="l">Nuova categoria <button class="link" id="catAddClose">Chiudi</button></div>
-        <div class="seg big" id="catAddTipo"><button data-v="figlio" class="on">Sottocategoria</button><button data-v="padre">Categoria padre</button></div>
-        <div id="catAddPadreBox" style="margin-top:12px">
-          <label class="cs" for="catAddPadre" style="display:block;margin:0 0 6px">Sotto la categoria padre</label>
-          <select id="catAddPadre" class="sel" style="width:100%"></select>
+      <!-- 09/12/2026: Categorie come la tavola H-Categorie (design scuro caldo) -->
+      <div class="pagina pagina--con-barra cat-pagina">
+        <div class="intestazione">
+          <button type="button" class="tasto-tondo" id="catBack" aria-label="Indietro"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <div class="intestazione__testi"><h1>Categorie</h1></div>
+          <button type="button" id="catNew" class="bottone-piccolo">+ Nuova</button>
         </div>
-        <label class="cs" for="catAddNome" style="display:block;margin:12px 0 6px">Nome</label>
-        <input id="catAddNome" class="f" autocomplete="off" maxlength="40" placeholder="Es. Palestra">
-        <p class="note" id="catAddMsg"></p>
-        <button id="catAddGo" class="btn" disabled>Aggiungi</button>
+        <div class="griglia griglia--3" id="catKpis"></div>
+        <div id="catIssues"></div>
+        <label class="cerca"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="catSearch" placeholder="Cerca categoria o sottocategoria" autocomplete="off" aria-label="Cerca categoria o sottocategoria"></label>
+        <div class="fila"><div class="segmenti segmenti--giallo" id="catFilter"><button type="button" data-v="all">Tutte</button><button type="button" data-v="used">Usate</button><button type="button" data-v="unused">Mai usate</button></div></div>
+        <div class="fila" id="catSort"><button type="button" class="chip chip--piccola chip--giallo" data-v="nome">A–Z</button><button type="button" class="chip chip--piccola chip--giallo" data-v="uso">Più usate</button></div>
+        <div id="catList" class="cat-lista"></div>
+        <section class="tessera cat-nuova hidden" id="catAdd">
+          <div class="tessera__testa"><span class="tessera__titolo">Nuova categoria</span><button type="button" class="tasto-testo t-muto" id="catAddClose">Chiudi</button></div>
+          <div class="segmenti segmenti--giallo" id="catAddTipo"><button type="button" data-v="figlio">Sottocategoria</button><button type="button" data-v="padre">Categoria padre</button></div>
+          <div id="catAddPadreBox" class="campo"><label for="catAddPadre" class="sr-only">Sotto la categoria padre</label><select id="catAddPadre" class="input"></select></div>
+          <div class="campo"><label for="catAddNome" class="etichetta">Nome</label><input id="catAddNome" class="input" autocomplete="off" maxlength="40" placeholder="Es. Palestra"></div>
+          <p class="sotto" id="catAddMsg"></p>
+          <button type="button" id="catAddGo" class="bottone" disabled>Aggiungi</button>
+        </section>
+        <p class="fonte" id="catSrc"></p>
       </div>
-      <div class="card" style="margin-top:12px">
-        <div class="row" style="margin-bottom:10px">
-          <input id="catSearch" class="f" placeholder="Cerca categoria o sottocategoria" autocomplete="off">
-          <button id="catNew" class="btn" style="width:auto;flex:none;padding:12px 14px;font-size:14px">+ Nuova</button>
-        </div>
-        <div class="filters" style="margin:10px 0 0">
-          <div class="seg" id="catFilter"><button data-v="all" class="on">Tutte</button><button data-v="used">Usate</button><button data-v="unused">Mai usate</button></div>
-          <div class="seg" id="catSort"><button data-v="nome" class="on">A–Z</button><button data-v="uso">Più usate</button></div>
-        </div>
-      </div>
-      <div id="catList" class="cat-grid"></div>
-      <p class="note" id="catSrc"></p>
     </section>
 
     <!-- ---------- CONTI CORRENTI ---------- -->
@@ -353,6 +393,7 @@
 
     <!-- ---------- QUADRATURA GIROCONTI ---------- -->
     <section id="v-gc" class="view hidden">
+      <div id="gcSchede"></div>
       <div class="filters">
         <select id="gcPeriodo" class="sel" aria-label="Periodo"></select>
         <select id="gcTol" class="sel" aria-label="Distanza massima tra le date">
@@ -383,15 +424,17 @@
 
     <!-- ---------- ANALISI ---------- -->
     <section id="v-an" class="view hidden">
-      <p id="anDesc" class="an-desc"></p>
       <div id="anFiltri" class="filters"></div>
       <div id="anBody"></div>
+      <!-- 09/12/2026: la spiegazione va in fondo, come nota: in alto restano i numeri -->
+      <p id="anDesc" class="an-desc"></p>
       <p class="note" id="anSrc"></p>
     </section>
 
     <!-- ---------- INVESTIMENTI: TRANSAZIONI (ST01) ---------- -->
     <section id="v-st1" class="view hidden">
-      <div class="kpis" id="st1Kpis"></div>
+      <div class="inv-schede"></div>
+      <div class="griglia" id="st1Kpis"></div>
       <div class="card hidden" id="st1Form" style="margin-top:12px">
         <div class="l"><span id="st1FormTitle" style="text-transform:none;letter-spacing:0">Nuova transazione</span><button class="link" id="st1Close">Chiudi</button></div>
         <label class="cs fl" for="stTitolo">Titolo</label>
@@ -423,15 +466,13 @@
         </div>
         <p class="note" id="stMsg"></p>
       </div>
-      <div class="card" style="margin-top:12px">
-        <div class="row" style="margin-bottom:10px">
-          <input id="st1Search" class="f" placeholder="Cerca titolo, ISIN o simbolo" autocomplete="off">
-          <button id="st1New" class="btn" style="width:auto;flex:none;padding:12px 14px;font-size:14px">+ Nuova</button>
-        </div>
-        <div id="st1Chips" class="chips scroll"></div>
+      <div class="fila st1-cerca">
+        <label class="cerca"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="st1Search" placeholder="Cerca titolo, ISIN o simbolo" autocomplete="off" aria-label="Cerca titolo, ISIN o simbolo"></label>
+        <button id="st1New" class="st1-nuova" type="button" aria-label="Nuova transazione"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></button>
       </div>
-      <div id="st1List" class="st-list"></div>
-      <p class="note" id="st1Src"></p>
+      <div id="st1Chips" class="fila fila--scorre"></div>
+      <div id="st1List" class="inv-lista"></div>
+      <p class="fonte" id="st1Src"></p>
     </section>
 
     <!-- ---------- INVESTIMENTI: PREZZI E SYNC (ST02 / ST03) ---------- -->
@@ -450,52 +491,33 @@
 
     <!-- ---------- INVESTIMENTI: RENDIMENTO (08/12/2026) ---------- -->
     <section id="v-st3" class="view hidden">
+      <div class="inv-schede"></div>
       <div id="rendFiltri" class="filters"></div>
       <div id="rendBody"></div>
       <p class="note" id="rendSrc"></p>
     </section>
 
     <section id="v-st2" class="view hidden">
-      <div class="kpis" id="st2Kpis"></div>
-      <div class="filters" style="margin:12px 0 0">
-        <div class="seg" id="st2Filter"><button data-v="all" class="on">Tutti</button><button data-v="pos">In portafoglio</button><button data-v="nolive">Senza prezzo live</button></div>
-      </div>
-      <div id="st2List" class="cat-grid"></div>
-      <p class="note" id="st2Src"></p>
+      <div class="inv-schede"></div>
+      <div class="griglia" id="st2Kpis"></div>
+      <div class="segmenti segmenti--teal" id="st2Filter"><button type="button" data-v="all">Tutti</button><button type="button" data-v="pos">Posseduti</button><button type="button" data-v="nolive">Senza prezzo</button></div>
+      <div id="st2List" class="inv-lista"></div>
+      <div id="st2Avvisi"></div>
+      <p class="fonte" id="st2Src"></p>
     </section>
 
     <!-- ---------- PATRIMONIO ---------- -->
-    <section id="v-pat" class="view hidden">
-      <div class="filters">
-        <div class="seg" id="patRange"><button data-v="12">1 anno</button><button data-v="24">2 anni</button><button data-v="0" class="on">Tutto</button></div>
-      </div>
-      <div id="patWarn"></div>
-      <div class="kpis" id="patKpis"></div>
-      <div class="grid two" style="margin-top:12px">
-        <div class="card span2">
-          <p class="ct">Patrimonio nel tempo</p>
-          <p class="cs">Totale, liquidità accumulata e valore del portafoglio, a fine mese</p>
-          <div class="legend" id="patLegend1"></div>
-          <div class="chart tall"><canvas id="chPat" aria-label="Grafico patrimonio"></canvas></div>
-        </div>
-        <div class="card">
-          <p class="ct">Portafoglio: valore e capitale investito</p>
-          <p class="cs">La distanza tra le linee è il guadagno (o la perdita) non realizzato</p>
-          <div class="legend" id="patLegend2"></div>
-          <div class="chart"><canvas id="chInv" aria-label="Grafico portafoglio"></canvas></div>
-        </div>
-        <div class="card">
-          <p class="ct">Ultimi mesi</p>
-          <p class="cs">Valori di fine mese</p>
-          <div class="tbl-wrap" id="patTable"></div>
-        </div>
-      </div>
-    </section>
+    <!-- 09/12/2026: Patrimonio nel design scuro caldo -->
+    <section id="v-pat" class="view hidden"><div id="pat" class="pagina pagina--con-barra"></div></section>
   </main>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="preferiti" class="preferiti hidden"><div id="preferitiFondo" class="preferiti__fondo"></div><div id="preferitiLista" class="preferiti__lista" role="dialog" aria-label="Operazioni frequenti"></div></div>
+<div id="avviso" class="avviso hidden" role="status"><span id="avvisoTesto" class="avviso__testo"></span><button type="button" id="avvisoAzione">Annulla</button></div>
 
-<script src="app.js?v=44"></script>
+<script src="ds/icone.js?v=2"></script>
+<script src="demo.js?v=2"></script>
+<script src="app.js?v=76"></script>
 </body>
 </html>
