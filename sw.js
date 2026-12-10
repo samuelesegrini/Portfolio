@@ -1,7 +1,7 @@
 /* Service worker: rende l'app installabile e apribile anche offline (i dati restano quelli salvati). */
-const CACHE = 'finanze-v82';
+const CACHE = 'finanze-v83';
 // I file con ?v=N devono avere lo stesso numero usato in index.html (aggiornarli insieme a ogni rilascio)
-const SHELL = ['./', 'index.html', 'styles.css?v=40', 'demo.js?v=2', 'app.js?v=81', 'ds/ds.css?v=2', 'ds/app.css?v=37', 'ds/moto.css?v=2', 'ds/palette.css?v=1', 'ds/icone.js?v=2', 'vendor/chart.umd.min.js', 'vendor/xlsx.mini.min.js', 'vendor/fonts/inter.woff2', 'vendor/fonts/fraunces.woff2', 'manifest.webmanifest',
+const SHELL = ['./', 'index.html', 'styles.css?v=40', 'demo.js?v=2', 'app.js?v=82', 'ds/ds.css?v=2', 'ds/app.css?v=37', 'ds/moto.css?v=2', 'ds/palette.css?v=1', 'ds/icone.js?v=2', 'vendor/chart.umd.min.js', 'vendor/xlsx.mini.min.js', 'vendor/fonts/inter.woff2', 'vendor/fonts/fraunces.woff2', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
   'icons/favicon.svg', 'icons/favicon-32.png', 'icons/apple-touch-icon.png', 'icons/icona.svg'];
 const ATTESA_RETE = 4000;
@@ -29,7 +29,8 @@ self.addEventListener('fetch', e => {
       try {
         const fd = await req.formData();
         const file = fd.get('file');
-        if (file && file.size) {
+        // 10/12/2026 (sicurezza): solo file di dimensione ragionevole (un estratto conto pesa pochi MB)
+        if (file && file.size && file.size <= 20 * 1024 * 1024) {
           await (await caches.open(CONDIVISI)).put('condiviso', new Response(file, {
             headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-Nome': encodeURIComponent(file.name || 'estratto-conto.xlsx') } }));
         }

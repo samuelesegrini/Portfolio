@@ -12,6 +12,15 @@ const NELL_APP = !!window.__TAURI__;
 const invoke = NELL_APP ? window.__TAURI__.core.invoke : null;
 const memoria = window.archivioDati || {};
 let salvaTimer = null;
+// 10/12/2026 (sicurezza): il sito non si apre dentro la pagina di un altro sito (clickjacking).
+// GitHub Pages non permette l'intestazione frame-ancestors, quindi lo controllo qui.
+if (window.top !== window.self) { document.documentElement.style.display = 'none'; throw new Error('Finanze non si apre dentro un altro sito'); }
+// testo che finisce dentro un SVG costruito come stringa: niente < > & " ' interpretati come codice
+const escHtml = v => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// link che arrivano dallo script: solo pagine https di Google Drive (mai javascript: o altri siti)
+const linkDrive = u => { try { const x = new URL(u); return x.protocol === 'https:' && /(^|\.)google\.com$/.test(x.hostname) ? x.href : null; } catch (e) { return null; } };
+// file da importare: oltre questa misura non è un estratto conto (e leggerlo bloccherebbe il telefono)
+const IMPORT_MAX = 20 * 1024 * 1024;
 function salvaArchivio(subito) {
   if (!window.archivioAperto) return Promise.resolve(); // prima della password l'archivio non esiste ancora
   clearTimeout(salvaTimer);
@@ -311,7 +320,8 @@ function renderBackup(b, msg) {
     b.daTenere ? riga('Conservati', 'gli ultimi ' + b.daTenere + ' (i più vecchi vanno nel cestino di Drive)') : null,
     u && u.errori && u.errori.length ? el('div', { class: 'err' }, '⚠ Non salvati: ' + u.errori.join(' · ')) : null
   ]);
-  $('bkCartella').href = b.cartella;
+  const cartella = linkDrive(b.cartella);
+  if (cartella) $('bkCartella').href = cartella; else $('bkCartella').removeAttribute('href');
 }
 async function caricaBackup() {
   renderBackup(null);
@@ -1858,7 +1868,7 @@ async function renderProfilo() {
     gruppo([rigaProfilo('cloud', 'Backup automatico', bkSotto, null, null),
       el('div', { class: 'fila', style: 'padding:0 0 12px' },
         el('button', { type: 'button', class: 'bottone-piccolo', id: 'profBk', onclick: backupOraProfilo }, 'Fai un backup ora'),
-        bk && bk.cartella ? el('a', { class: 'chip chip--piccola', href: bk.cartella, target: '_blank', rel: 'noopener' }, 'Apri su Drive') : null)]),
+        bk && linkDrive(bk.cartella) ? el('a', { class: 'chip chip--piccola', href: linkDrive(bk.cartella), target: '_blank', rel: 'noopener' }, 'Apri su Drive') : null)]),
     sezione('Collegamento'),
     gruppo([rigaProfilo('foglio', 'Script e chiave', cfg ? cfg.url.replace(/^https?:\/\//, '').replace(/\/macros\/s\/[^/]+\//, '/…/') + ' · chiave salvata' : 'Non collegato', () => showSetup(true))]),
     el('div', { class: 'mov-nota', style: 'font-weight:600' }, 'Finanze · i dati restano sul tuo foglio Google')]);
@@ -2502,7 +2512,7 @@ function lineaSvg(valori, etichette, colore, titolo) {
   const pts = v.map((x, i) => isFinite(x) ? X(i).toFixed(1) + ',' + Y(x).toFixed(1) : null).filter(Boolean);
   const passo = Math.max(1, Math.ceil(v.length / 5));
   const tacche = etichette.map((t, i) => (i % passo === 0 || i === v.length - 1) && !(i !== v.length - 1 && v.length - 1 - i < passo * .8)
-    ? '<text x="' + X(i).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="' + (i === 0 ? 'start' : i === v.length - 1 ? 'end' : 'middle') + '">' + t + '</text>' : '').join('');
+    ? '<text x="' + X(i).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="' + (i === 0 ? 'start' : i === v.length - 1 ? 'end' : 'middle') + '">' + escHtml(t) + '</text>' : '').join('');
   const id = 'g' + Math.random().toString(36).slice(2, 7);
   const sp2 = el('div', { class: 'grafico', role: 'img', 'aria-label': titolo });
   sp2.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" preserveAspectRatio="none" style="display:block;height:auto">' +
@@ -2544,7 +2554,7 @@ function barreSvg(mesi, titolo) {
     const x = 6 + i * passo + passo / 2;
     b += '<rect x="' + (x - bw - 1).toFixed(1) + '" y="' + Y(m.e).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (H - gy - Y(m.e)).toFixed(1) + '" rx="2" style="fill:var(--verde)"/>';
     b += '<rect x="' + (x + 1).toFixed(1) + '" y="' + Y(m.u).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (H - gy - Y(m.u)).toFixed(1) + '" rx="2" style="fill:var(--arancio)"/>';
-    b += '<text x="' + x.toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle">' + m.t + '</text>';
+    b += '<text x="' + x.toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle">' + escHtml(m.t) + '</text>';
   });
   const pts = mesi.map((m, i) => (6 + i * passo + passo / 2).toFixed(1) + ',' + Y(Math.max(0, m.e - m.u)).toFixed(1)).join(' ');
   b += '<polyline points="' + pts + '" fill="none" style="stroke:var(--giallo)" stroke-width="2.5" stroke-dasharray="5 4" stroke-linejoin="round"/>';
@@ -3076,6 +3086,7 @@ async function caricaFileImport(f) {
   const msg = $('impMsg');
   msg.textContent = 'Lettura del file…';
   try {
+    if (f.size > IMPORT_MAX) throw new Error('il file è troppo grande (più di 20 MB): non sembra un estratto conto');
     await loadXLSX();
     const parsed = parseMovimenti(await f.arrayBuffer());
     msg.textContent = 'Trovati ' + parsed.rows.length + ' movimenti: controllo conto, doppioni e categorie…';
@@ -5393,7 +5404,7 @@ function filtraCerca() {
 function esportaCsv(lista, nome) {
   const q = v => '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"';
   // 08/12/2026: un testo che inizia con = + - @ diventerebbe una formula aprendo il file con Excel
-  const t = v => { v = String(v === null || v === undefined ? '' : v); return q(/^[=+\-@]/.test(v) ? "'" + v : v); };
+  const t = v => { v = String(v === null || v === undefined ? '' : v); return q(/^[=+\-@\t\r]/.test(v) ? "'" + v : v); };
   const righe = [['ID', 'Data', 'Conto', 'Importo', 'Categoria', 'Sottocategoria', 'Descrizione', 'Extra'].map(q).join(';')]
     .concat(lista.map(o => [q(o.id), q(fmtD(o.d)), t(o.conto), q(String(o.imp).replace('.', ',')), t(o.pad), t(o.fig), t(o.desc), t(o.extra)].join(';')));
   const blob = new Blob(['﻿' + righe.join('\r\n')], { type: 'text/csv;charset=utf-8' });
