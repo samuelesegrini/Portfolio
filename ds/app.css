@@ -561,3 +561,28 @@ body:has(#setup:not(.hidden)) .prova-barra,body:has(#lock:not(.hidden)) .prova-b
 .palette-nome{font-size:13px;font-weight:800}
 .lock-icona--app{background:none;box-shadow:none}
 .lock-icona--app img{display:block;width:96px;height:96px}
+
+/* 10/12/2026: investimenti, anno per anno, vendite, Tasse e Piano */
+.inv-schede .segmenti{overflow-x:auto;scrollbar-width:none}
+.inv-schede .segmenti::-webkit-scrollbar{display:none}
+@media (max-width:560px){.inv-schede .segmenti{grid-auto-columns:max-content}.inv-schede .segmenti button{padding:0 12px;font-size:14px}}
+.rend-peso--perdita{background:var(--arancio-tenue);color:var(--arancio-testo)}
+.rend-anni td.t-verde,.rend-anni td.t-arancio,.tbl td.t-verde,.tbl td.t-arancio{font-weight:800}
+.tbl td.t-verde{color:var(--verde-testo)}.tbl td.t-arancio{color:var(--arancio-testo)}
+.rend-estremi{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13px;color:var(--muto);font-weight:700}
+.fisco-tipo .input{width:auto;flex:none;max-width:52%;height:40px;font-size:13px}
+.tasse-nuova .input{flex:1}.tasse-nuova .input:first-child{flex:0 0 84px}
+.tasse-nuova .bottone{width:auto;flex:none;height:46px;padding:0 16px;font-size:15px;box-shadow:0 4px 0 var(--verde-bordo)}
+.piano-riga{align-items:center;gap:10px}
+.piano-barra{position:relative;height:6px;border-radius:3px;background:var(--traccia);margin-top:6px}
+.piano-barra span{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--teal)}
+.piano-barra i{position:absolute;top:-4px;width:3px;height:14px;margin-left:-1px;border-radius:2px;background:var(--giallo)}
+.piano-obi{display:flex;align-items:center;gap:4px;flex:none;font-weight:800;color:var(--muto)}
+.piano-obi .input{width:64px;height:40px;text-align:right;padding:0 8px}
+.piano-compra{flex:none;text-align:right;min-width:64px}
+.piano-compra .etichetta{font-size:11px}
+.piano-compra b{font-variant-numeric:tabular-nums;color:var(--teal-testo)}
+.piano-somma{font-size:13px;font-weight:800;margin-top:10px}
+.piano-campi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:1024px){.piano-campi{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tbl--stretta{font-size:12px}.tbl--stretta th,.tbl--stretta td{padding:8px 6px;white-space:nowrap}.tbl--stretta th:first-child,.tbl--stretta td:first-child{padding-left:0}

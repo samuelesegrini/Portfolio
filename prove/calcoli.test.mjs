@@ -84,3 +84,35 @@ test('numeri delle transazioni (DB_Stock)', () => {
   assert.equal(A.parseNum('1.234,5678'), 1234.5678); // prezzi con più decimali: niente arrotondamento
   assert.ok(Number.isNaN(A.parseNum('')));
 });
+
+// 10/12/2026: tasse sugli investimenti (zainetto, ETF, titoli di Stato) e piano
+test('tasse: le minusvalenze compensano le azioni ma non gli ETF, e scadono dopo 4 anni', () => {
+  const C = {
+    oggi: '2026-06-30', serie: [], titoli: [],
+    vendite: [
+      { d: '2021-03-01', isin: 'A', tipologia: 'Azioni', plus: -500 },           // scade il 31/12/2025
+      { d: '2023-03-01', isin: 'B', tipologia: 'Azioni', plus: -1000 },          // zainetto 2023
+      { d: '2024-05-01', isin: 'C', tipologia: 'ETF azionario', plus: 800 },     // ETF: tassato pieno, zainetto intatto
+      { d: '2026-02-01', isin: 'D', tipologia: 'Azioni', plus: 600 },            // usa 600 del 2023
+      { d: '2026-03-01', isin: 'E', tipologia: 'BTP', plus: 1000 }               // conta per il 48,08%: usa il resto (400)
+    ]
+  };
+  const F = A.fiscoSimula(C), a24 = F.anni.find(a => a.anno === 2024), a26 = F.anni.find(a => a.anno === 2026);
+  assert.ok(Math.abs(a24.imposta - 208) < 1e-6, a24.imposta);
+  assert.equal(a24.comp, 0);
+  assert.ok(Math.abs(a26.comp - 1000) < 1e-6, a26.comp);
+  assert.ok(Math.abs(a26.imposta - (480.8 - 400) * 0.26) < 1e-6, a26.imposta);
+  assert.equal(F.zainoTot, 0); // il 2021 è scaduto, il 2023 è usato tutto
+});
+
+test('piano: versamento diviso verso i pesi, proiezione e rata per l\'obiettivo', () => {
+  const g = [{ nome: 'Azioni', valore: 9000 }, { nome: 'Obbligazioni', valore: 1000 }];
+  const d = A.dividiVersamento(g, { Azioni: 80, Obbligazioni: 20 }, 1000);
+  // totale 11000: obbligazioni dovrebbero essere 2200, ne mancano 1200 > 1000 → tutto alle obbligazioni
+  assert.ok(Math.abs(d[1] - 1000) < 1e-6 && Math.abs(d[0]) < 1e-6, d);
+  const p = A.proiezione(0, 100, 0, 12);
+  assert.ok(Math.abs(p[12] - 1200) < 1e-9);
+  const r = A.rataPerObiettivo(1000, 50000, 0.05, 120);
+  const fine = A.proiezione(1000, r, 0.05, 120)[120];
+  assert.ok(Math.abs(fine - 50000) < 1e-6, fine);
+});
