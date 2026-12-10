@@ -21,7 +21,7 @@ const S={
 };
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1024,height:1024}});
 for(const [n,c] of Object.entries(S)){const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024">${c}</svg>`;
- fs.mkdirSync('out',{recursive:true});fs.writeFileSync(`out/${n}.svg`,svg.replace(' width="1024" height="1024"',''));
+ const path=require('path');const D=path.join(__dirname,'out');fs.mkdirSync(D,{recursive:true});fs.writeFileSync(`${D}/${n}.svg`,svg.replace(' width="1024" height="1024"',''));
  await p.setContent(`<html><body style="margin:0;background:transparent">${svg}</body></html>`);
- await p.locator('svg').screenshot({path:`out/${n}.png`,omitBackground:true});}
+ await p.locator('svg').screenshot({path:`${D}/${n}.png`,omitBackground:true});}
 await b.close()})();
