@@ -1826,7 +1826,7 @@ async function renderProfilo() {
   const interruttore = el('button', { type: 'button', class: 'interruttore', role: 'switch', 'aria-checked': a && a.bio ? 'true' : 'false', 'aria-label': 'Sblocco con l\'impronta',
     disabled: a && (a.bio || bioOk) ? null : '', onclick: async () => {
       if (a.bio) {
-        if (NELL_APP) try { await invoke('archivio_impronta', { attiva: false }); } catch (e) { toast('Errore: ' + e, true); return; }
+        if (invoke) try { await invoke('archivio_impronta', { attiva: false }); } catch (e) { toast('Errore: ' + e, true); return; }
         store.set('auth', Object.assign({}, a, { bio: null, bioNo: true })); toast('Impronta disattivata');
       } else { try { await attivaImpronta(); toast('Impronta attivata'); } catch (e) { toast('Impronta non attivata', true); } }
       renderProfilo();
@@ -5096,7 +5096,8 @@ const accLocale = () => store.get('auth', null); // { utente, sale, verif, bio, 
 
 async function bioDisponibile() {
   if (NELL_APP) { try { return await invoke('impronta_disponibile'); } catch (e) { return false; } } // impronta di Android, non WebAuthn
-  if (SITO_CIFRATO) return false; // 10/12/2026: sul sito i dati si aprono solo con la password (l'impronta del browser non dà una chiave)
+  // 10/12/2026: sul sito solo se il dispositivo sa ricavare una chiave dal riconoscimento (WebAuthn PRF, archivio-web.js)
+  if (SITO_CIFRATO) { try { return await invoke('impronta_disponibile'); } catch (e) { return false; } }
   try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { return false; }
 }
 
@@ -5273,7 +5274,7 @@ $('pwdNew').addEventListener('input', () => { if ($('pwdNew2').value) $('pwdNew2
 
 /* --- impronta --- */
 async function attivaImpronta() {
-  if (NELL_APP) { await invoke('archivio_impronta', { attiva: true }); store.set('auth', Object.assign({}, accLocale(), { bio: 'app', bioNo: false })); return; }
+  if (invoke) { await invoke('archivio_impronta', { attiva: true, utente: (accLocale() || {}).utente }); store.set('auth', Object.assign({}, accLocale(), { bio: 'app', bioNo: false })); return; }
   const a = accLocale();
   const cred = await navigator.credentials.create({ publicKey: {
     challenge: crypto.getRandomValues(new Uint8Array(32)),
@@ -5287,7 +5288,7 @@ async function attivaImpronta() {
 async function sbloccaConImpronta() {
   const a = accLocale();
   if (!a || !a.bio || accessoOk) return;
-  if (NELL_APP) {
+  if (invoke) {
     // sessione scaduta: l'impronta non basta, lo script vuole la password
     if (!store.get('tok', null)) { mostraBlocco('accedi', 'Sessione scaduta: entra con la password.'); return; }
     try { await invoke('archivio_apri_impronta'); sblocca(); } catch (e) { $('lockMsg').textContent = 'Impronta non riuscita: usa la password.'; }
@@ -5306,7 +5307,7 @@ async function sbloccaConImpronta() {
 }
 $('lockBio').onclick = sbloccaConImpronta;
 $('lockOfferSi').onclick = async () => {
-  try { await attivaImpronta(); toast('Impronta attivata su questo telefono'); }
+  try { await attivaImpronta(); toast('Sblocco rapido attivato su questo dispositivo'); }
   catch (e) { toast('Impronta non attivata: ' + (e.name === 'NotAllowedError' ? 'annullato' : e.message), true); }
   dopoImpronta();
 };
@@ -5344,7 +5345,7 @@ async function renderAccesso() {
   fill($('accAzioni'), [
     el('button', { class: 'btn ghost', type: 'button', onclick: () => { closeSetup(); blocca(); } }, 'Blocca ora'),
     a.bio ? el('button', { class: 'btn ghost', type: 'button', onclick: async () => {
-      if (NELL_APP) try { await invoke('archivio_impronta', { attiva: false }); } catch (e) { toast('Errore: ' + e, true); return; }
+      if (invoke) try { await invoke('archivio_impronta', { attiva: false }); } catch (e) { toast('Errore: ' + e, true); return; }
       store.set('auth', Object.assign({}, a, { bio: null, bioNo: true })); toast('Impronta disattivata'); renderAccesso(); } }, 'Disattiva impronta')
       : bioOk ? el('button', { class: 'btn ghost', type: 'button', onclick: async () => {
         try { await attivaImpronta(); toast('Impronta attivata'); } catch (e) { toast('Impronta non attivata', true); } renderAccesso(); } }, 'Attiva impronta') : null,

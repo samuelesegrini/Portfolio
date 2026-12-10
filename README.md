@@ -160,7 +160,10 @@ Prove: `cd src-tauri && cargo test`.
 Sul sito i dati stanno in localStorage alla voce `fin_archivio`, cifrati con AES-256-GCM (`archivio-web.js`, stessi comandi
 dell'archivio dell'app). La chiave dei dati è casuale e si sblocca con la password dell'accesso (PBKDF2-SHA256, 600.000 passaggi).
 Al primo accesso dopo l'aggiornamento i dati che erano in chiaro passano nell'archivio e vengono cancellati.
-In chiaro restano solo tema e palette. Sul sito l'impronta non sblocca più i dati: serve la password.
+In chiaro restano solo tema e palette.
+Sblocco rapido facoltativo, per ogni dispositivo (Face ID, Touch ID, Windows Hello, impronta): una passkey con l'estensione
+WebAuthn PRF dà 32 byte segreti solo dopo il riconoscimento, e con quelli è avvolta una seconda copia della chiave dei dati.
+Se il browser o il dispositivo non lo supportano, l'opzione non funziona e resta la password.
 
 ## Prove e controlli automatici (09/12/2026)
 - `npm run prove` – calcoli che toccano i soldi (importi, estratti conto, XIRR), con `app.js` caricato fuori dal browser (`prove/`)

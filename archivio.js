@@ -23,7 +23,7 @@
     if (btn) btn.disabled = true;
     msg.textContent = '';
     return promessa.then(testo => caricaApp(JSON.parse(testo), true))
-      .catch(e => { msg.textContent = String(e).replace(/^Error:\s*/, ''); })
+      .catch(e => { msg.textContent = e && e.name === 'NotAllowedError' ? '' : String(e).replace(/^Error:\s*/, ''); }) // annullato: resta la password
       .finally(() => { if (btn) btn.disabled = false; });
   }
 
@@ -32,7 +32,7 @@
     document.body.classList.add('bloccata');
     $('lock').classList.remove('hidden');
     $('lockTitle').textContent = 'Finanze';
-    $('lockSub').textContent = 'I dati su questo dispositivo sono cifrati: inserisci la password' + (st.impronta ? ' o usa l\'impronta.' : '.');
+    $('lockSub').textContent = 'I dati su questo dispositivo sono cifrati: inserisci la password' + (st.impronta ? (window.__TAURI__ ? ' o usa l\'impronta.' : ' o usa lo sblocco rapido.') : '.');
     ['lockUser', 'lockUserLbl'].forEach(id => $(id) && $(id).classList.add('hidden'));
     $('lockBtn').textContent = 'Sblocca';
     $('lockForm').onsubmit = ev => {
@@ -43,6 +43,7 @@
       apri(invoke('archivio_apri', { password: pwd }), $('lockBtn')).finally(() => { $('lockBtn').textContent = 'Sblocca'; $('lockPwd').value = ''; });
     };
     $('lockBio').classList.toggle('hidden', !st.impronta);
+    if (st.impronta && !window.__TAURI__) $('lockBio').textContent = 'Face ID, Touch ID o impronta'; // sito (10/12/2026)
     if (st.impronta) {
       $('lockBio').onclick = () => apri(invoke('archivio_apri_impronta'), $('lockBio'));
       setTimeout(() => $('lockBio').onclick(), 300); // provo subito l'impronta
