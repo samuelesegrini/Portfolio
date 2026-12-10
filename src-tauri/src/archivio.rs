@@ -5,7 +5,7 @@
 // - AES-256-GCM: se la password è sbagliata o il file è stato toccato, la lettura fallisce
 use aes_gcm::aead::{Aead, AeadCore, KeyInit, OsRng, Payload};
 use aes_gcm::{Aes256Gcm, Key, Nonce};
-use argon2::Argon2;
+use argon2::{Algorithm, Argon2, Params, Version};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
@@ -52,9 +52,18 @@ fn decifra(k: &[u8; 32], aad: &[u8], b64: &str) -> Result<Zeroizing<Vec<u8>>, St
   let c = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(k));
   c.decrypt(Nonce::from_slice(&raw[..12]), Payload { msg: &raw[12..], aad }).map(Zeroizing::new).map_err(|_| "Password errata".to_string())
 }
-fn deriva(password: &str, sale: &[u8]) -> Result<Chiave, String> {
+// 10/12/2026: i parametri si leggono dal campo kdf dell'archivio ("argon2id-memoria-passaggi-paralleli"),
+// così in futuro si possono alzare senza rendere illeggibili gli archivi vecchi
+fn argon(kdf: &str) -> Result<Argon2<'static>, String> {
+  let n: Vec<u32> = kdf.strip_prefix("argon2id-").ok_or("Archivio danneggiato")?
+    .split('-').map(|x| x.parse::<u32>()).collect::<Result<_, _>>().map_err(|_| "Archivio danneggiato".to_string())?;
+  if n.len() != 3 { return Err("Archivio danneggiato".into()); }
+  let p = Params::new(n[0], n[1], n[2], Some(32)).map_err(|_| "Archivio danneggiato".to_string())?;
+  Ok(Argon2::new(Algorithm::Argon2id, Version::V0x13, p))
+}
+fn deriva(password: &str, sale: &[u8], kdf: &str) -> Result<Chiave, String> {
   let mut k = Zeroizing::new([0u8; 32]);
-  Argon2::default().hash_password_into(password.as_bytes(), sale, &mut *k).map_err(|e| e.to_string())?;
+  argon(kdf)?.hash_password_into(password.as_bytes(), sale, &mut *k).map_err(|e| e.to_string())?;
   Ok(k)
 }
 fn in_chiave(v: &[u8]) -> Result<Chiave, String> {
@@ -80,14 +89,14 @@ pub fn crea_file(p: &Path, password: &str, dati: &str) -> Result<Chiave, String>
   OsRng.fill_bytes(&mut *k);
   let mut sale = [0u8; 16];
   OsRng.fill_bytes(&mut sale);
-  let kp = deriva(password, &sale)?;
+  let kp = deriva(password, &sale, KDF)?;
   scrivi(p, &File { versione: 1, kdf: KDF.into(), sale: B64.encode(sale), chiave_pwd: cifra(&kp, AAD_CHIAVE, &*k)?, chiave_bio: None, dati: cifra(&k, AAD_DATI, dati.as_bytes())? })?;
   Ok(k)
 }
 /// Apre con la password: restituisce la chiave e i dati in chiaro.
 pub fn apri_file(p: &Path, password: &str) -> Result<(Chiave, String), String> {
   let f = leggi(p)?;
-  let kp = deriva(password, &B64.decode(&f.sale).map_err(|_| "Archivio danneggiato".to_string())?)?;
+  let kp = deriva(password, &B64.decode(&f.sale).map_err(|_| "Archivio danneggiato".to_string())?, &f.kdf)?;
   let k = in_chiave(&decifra(&*kp, AAD_CHIAVE, &f.chiave_pwd)?)?;
   let dati = dati_di(&f, &k)?;
   Ok((k, dati))
@@ -108,7 +117,7 @@ pub fn imposta_password_file(p: &Path, k: &[u8; 32], nuova: &str) -> Result<(), 
   OsRng.fill_bytes(&mut sale);
   f.sale = B64.encode(sale);
   f.kdf = KDF.into();
-  f.chiave_pwd = cifra(&*deriva(nuova, &sale)?, AAD_CHIAVE, k)?;
+  f.chiave_pwd = cifra(&*deriva(nuova, &sale, KDF)?, AAD_CHIAVE, k)?;
   scrivi(p, &f)
 }
 
@@ -236,6 +245,12 @@ mod prove {
     imposta_password_file(&p, &k, "nuova-password").unwrap();
     assert!(apri_file(&p, "vecchia-password").is_err());
     assert_eq!(apri_file(&p, "nuova-password").unwrap().1, "{\"x\":1}");
+  }
+  #[test]
+  fn parametri_dal_file() {
+    assert!(argon(KDF).is_ok());
+    assert!(argon("argon2id-x-2-1").is_err());
+    assert!(argon("scrypt-1-2-3").is_err());
   }
   #[test]
   fn file_toccato() {
