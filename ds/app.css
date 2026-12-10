@@ -444,10 +444,10 @@ body.senza-barra{padding-bottom:0}
    (profilo, nuova operazione, chiusura del mese, controlli) sopra la pagina, che resta visibile sotto il velo. */
 .foglio-velo{display:none}
 @media (min-width:1024px){
-  .foglio-velo:not(.hidden){display:block;position:fixed;inset:0;z-index:40;background:rgba(18,17,15,.55);backdrop-filter:blur(2px);animation:velo .18s ease-out}
+  .foglio-velo:not(.hidden){display:block;position:fixed;inset:0;z-index:40;background:rgba(18,17,15,.55);backdrop-filter:blur(2px);animation:velo var(--dur-media) var(--curva)}
   .view.foglio{position:fixed;z-index:41;overflow-y:auto;overscroll-behavior:contain;background:var(--fondo);padding:0;max-width:none;margin:0}
-  .view.foglio[data-foglio="pannello"]{top:0;right:0;bottom:0;width:min(520px,100vw - 248px);box-shadow:-1px 0 0 var(--bordo),-24px 0 48px rgba(0,0,0,.35);animation:pannello .22s ease-out}
-  .view.foglio[data-foglio="popup"]{top:50%;left:calc(50% + 124px);transform:translate(-50%,-50%);width:min(640px,100vw - 248px - 64px);height:min(780px,calc(100vh - 56px));border-radius:28px;box-shadow:0 6px 0 var(--bordo),0 30px 80px rgba(0,0,0,.45);animation:popup .2s ease-out}
+  .view.foglio[data-foglio="pannello"]{top:0;right:0;bottom:0;width:min(520px,100vw - 248px);box-shadow:-1px 0 0 var(--bordo),-24px 0 48px rgba(0,0,0,.35);animation:pannello var(--dur-media) var(--curva)}
+  .view.foglio[data-foglio="popup"]{top:50%;left:calc(50% + 124px);transform:translate(-50%,-50%);width:min(640px,100vw - 248px - 64px);height:min(780px,calc(100vh - 56px));border-radius:28px;box-shadow:0 6px 0 var(--bordo),0 30px 80px rgba(0,0,0,.45);animation:popup var(--dur-media) var(--curva)}
   .view.foglio .pagina{max-width:none;padding:24px 28px 28px}
   .view.foglio[data-foglio="popup"] .pagina{padding:36px 44px 40px;gap:18px}
   .view.foglio .pagina>*{max-width:none}
@@ -456,24 +456,24 @@ body.senza-barra{padding-bottom:0}
   #v-rapido.foglio .pagina{max-width:none}
 }
 @keyframes velo{from{opacity:0}}
-@keyframes pannello{from{transform:translateX(40px);opacity:0}}
-@keyframes popup{from{transform:translate(-50%,-46%);opacity:0}}
+@keyframes pannello{from{transform:translateX(16px);opacity:0}}
+@keyframes popup{from{transform:translate(-50%,-50%) scale(.96);opacity:0}} /* 10/12/2026: il popup cresce da 0,96 mentre il velo si scurisce */
 /* 10/12/2026: anche le operazioni frequenti diventano un popup della stessa misura fissa degli altri fogli */
 @media (min-width:1024px){
   .preferiti{z-index:40}
-  .preferiti__fondo{inset:0;background:rgba(18,17,15,.55);backdrop-filter:blur(2px);animation:velo .18s ease-out}
-  .preferiti__lista{top:50%;left:calc(50% + 124px);right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(640px,100vw - 248px - 64px);height:min(780px,calc(100vh - 56px));max-width:none;margin:0;padding:36px 44px 40px;gap:12px;overflow-y:auto;overscroll-behavior:contain;background:var(--fondo);border-radius:28px;box-shadow:0 6px 0 var(--bordo),0 30px 80px rgba(0,0,0,.45);animation:popup .2s ease-out}
+  .preferiti__fondo{inset:0;background:rgba(18,17,15,.55);backdrop-filter:blur(2px);animation:velo var(--dur-media) var(--curva)}
+  .preferiti__lista{top:50%;left:calc(50% + 124px);right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(640px,100vw - 248px - 64px);height:min(780px,calc(100vh - 56px));max-width:none;margin:0;padding:36px 44px 40px;gap:12px;overflow-y:auto;overscroll-behavior:contain;background:var(--fondo);border-radius:28px;box-shadow:0 6px 0 var(--bordo),0 30px 80px rgba(0,0,0,.45);animation:popup var(--dur-media) var(--curva)}
   .preferiti__titolo{color:var(--testo);font-size:24px;font-weight:900;letter-spacing:-.02em;padding:0 0 8px}
 }
 /* 10/12/2026: da un popup all'altro (Profilo › Categorie…) la cornice non si riapre: entra solo il contenuto */
 @media (min-width:1024px){
   .view.foglio.foglio--resta{animation:none}
-  .view.foglio.foglio--resta>*{animation:dentro-avanti .24s cubic-bezier(.2,.8,.2,1) both}
+  .view.foglio.foglio--resta>*{animation:dentro-avanti var(--dur-media) var(--curva) both}
   .view.foglio.foglio--resta[data-dir="indietro"]>*{animation-name:dentro-indietro}
 }
 @keyframes dentro-avanti{from{opacity:0;transform:translateX(28px)}}
 @keyframes dentro-indietro{from{opacity:0;transform:translateX(-28px)}}
-@media (prefers-reduced-motion:reduce){.foglio-velo,.view.foglio,.preferiti__fondo,.preferiti__lista,.view.foglio.foglio--resta>*{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.foglio-velo,.view.foglio,.preferiti__fondo,.preferiti__lista,.view.foglio.foglio--resta>*{animation-name:velo!important}} /* solo dissolvenza */
 
 /* 09/12/2026: Finanziamenti (tavole M-*) e patrimonio netto */
 .barra--teal>span{background:var(--teal)}
