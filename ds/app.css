@@ -565,7 +565,7 @@ body:has(#setup:not(.hidden)) .prova-barra,body:has(#lock:not(.hidden)) .prova-b
 /* 10/12/2026: investimenti, anno per anno, vendite, Tasse e Piano */
 .inv-schede .segmenti{overflow-x:auto;scrollbar-width:none}
 .inv-schede .segmenti::-webkit-scrollbar{display:none}
-@media (max-width:400px){.inv-schede .segmenti button{padding:0 4px;font-size:14px}}
+@media (max-width:400px){.inv-schede .segmenti button{padding:0 2px;font-size:13px}}
 .rend-peso--perdita{background:var(--arancio-tenue);color:var(--arancio-testo)}
 .rend-anni td.t-verde,.rend-anni td.t-arancio,.tbl td.t-verde,.tbl td.t-arancio{font-weight:800}
 .tbl td.t-verde{color:var(--verde-testo)}.tbl td.t-arancio{color:var(--arancio-testo)}
@@ -654,3 +654,19 @@ body:has(#setup:not(.hidden)) .prova-barra,body:has(#lock:not(.hidden)) .prova-b
   #titoloBody>section.tessera:not(.tit-hero):not(.tit-sim){grid-column:1;grid-row:2/span 3}#titoloBody>.tit-azioni,#titoloBody>.tit-sim{align-self:start}#titoloBody>.note{grid-column:1/3}
 }
 #rendFiltri:empty{display:none}
+
+/* 10/12/2026: gesti e "aggiornato X fa" */
+.aggiornato{margin-left:auto;font-size:11px;font-weight:700;color:var(--muto);white-space:nowrap;font-variant-numeric:tabular-nums}
+.aggiornato--off{color:var(--giallo-testo)}
+.aggiornato+#btnRefresh{margin-left:6px}
+.trascina{position:fixed;left:50%;top:0;z-index:60;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--tessera);color:var(--muto);box-shadow:0 4px 0 var(--bordo);transform:translate(-50%,-60px);opacity:0;pointer-events:none;transition:transform .2s,opacity .2s}
+.trascina--pronto{color:var(--verde-testo)}
+.trascina--gira svg{animation:gira .8s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+body{overscroll-behavior-y:contain}
+.home-inv{display:flex;flex-direction:column;gap:8px}
+.home-inv__testa{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none}
+.home-inv__testa>div:first-child{flex:1;min-width:0}
+.home-inv__sotto{font-size:12px;font-weight:700;color:var(--muto)}
+.home-inv__linea{flex:none;width:110px}
+.home-inv__mossa{border-top:1px solid var(--traccia);padding-top:10px}

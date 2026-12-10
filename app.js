@@ -199,7 +199,7 @@ class NetError extends Error {}
 async function api(action, extra) {
   const s = store.get('cfg', null);
   if (!s) throw new Error('App non collegata');
-  if (s.url === 'demo' && window.DEMO) return DEMO.risposta(action, extra); // 10/12/2026: modalità prova (demo.js)
+  if (s.url === 'demo' && window.DEMO) { const r = await DEMO.risposta(action, extra); setNet(true, true); return r; } // 10/12/2026: modalità prova (demo.js)
   if (!navigator.onLine) { setNet(false); throw new NetError('Nessuna connessione'); } // inutile aspettare
   // tempo massimo: oltre, la rete viene considerata assente (le operazioni finiscono nella coda offline)
   const ms = /^import/.test(action) ? 150000 : 60000;
@@ -236,7 +236,23 @@ function fmtDataOra(ts) {
   const d = new Date(ts), z = n => String(n).padStart(2, '0');
   return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
 }
+// 10/12/2026: "aggiornato 2 min fa" accanto al tasto Aggiorna, in tutte le pagine
+function quandoFa(ts) {
+  const m = Math.floor((Date.now() - ts) / 60e3);
+  if (m < 1) return 'adesso'; if (m < 60) return m + ' min fa';
+  const h = Math.floor(m / 60); if (h < 24) return h + (h === 1 ? ' ora fa' : ' ore fa');
+  const g = Math.floor(h / 24); return g === 1 ? 'ieri' : g + ' giorni fa';
+}
+function renderAggiornato() {
+  const x = document.getElementById('aggiornato'); if (!x) return;
+  const on = netOnline && navigator.onLine, last = store.get('lastSync', null), carica = $('btnRefresh') && $('btnRefresh').classList.contains('spin');
+  x.textContent = carica ? 'aggiorno…' : (on ? '' : 'offline · ') + (last ? quandoFa(last) : 'mai aggiornato');
+  x.classList.toggle('aggiornato--off', !on);
+  x.title = last ? 'Ultimo aggiornamento: ' + fmtDataOra(last) : '';
+}
+{ const t = setInterval(renderAggiornato, 30e3); if (t && t.unref) t.unref(); } // unref: nelle prove (node) non tiene vivo il processo
 function renderNet() {
+  renderAggiornato();
   const box = document.getElementById('netStatus');
   if (!box) return;
   const on = netOnline && navigator.onLine, last = store.get('lastSync', null);
@@ -442,7 +458,10 @@ $('cfgSave').onclick = async () => {
     else if (e instanceof NetError || /404|html|json/i.test(e.message)) statoCampo($('cfgUrl'), 'errore', 'Questo indirizzo non risponde come lo script di Finanze: controlla il deployment.');
   } finally { $('cfgSave').disabled = false; }
 };
-$('btnRefresh').onclick = () => { if (S.view === 'cat') loadCategorie(true); else if (S.view === 'cc') loadConti(true, true); else if (S.view === 'gc') loadGc(true, true); else if (S.view.indexOf('an-') === 0) loadAn(true, true); else if (S.view === 'st1') loadSt1(true, true); else if (S.view === 'st2') loadSt2(true, true); else if (/^st[34567]$/.test(S.view)) loadRend(true, true); else if (S.view === 'sd') loadSalute(true, true); else if (S.view === 'cerca') loadCerca(true, true); else refreshAll(true); };
+// 10/12/2026: aggiorna i dati della pagina aperta; manual = l'hai chiesto tu (tasto o trascinando), altrimenti in silenzio
+function aggiornaVista(manual) { const m = !!manual; if (S.view === 'cat') loadCategorie(true); else if (S.view === 'cc') loadConti(true, m); else if (S.view === 'gc') loadGc(true, m); else if (S.view.indexOf('an-') === 0) loadAn(true, m); else if (S.view === 'st1') loadSt1(true, m); else if (S.view === 'st2') loadSt2(true, m); else if (/^st[34567]$/.test(S.view)) loadRend(true, m); else if (S.view === 'sd') loadSalute(true, m); else if (S.view === 'cerca') loadCerca(true, m); else refreshAll(m); }
+$('btnRefresh').onclick = () => aggiornaVista(true);
+if (window.MutationObserver) new MutationObserver(renderAggiornato).observe($('btnRefresh'), { attributes: true, attributeFilter: ['class'] });
 
 function boot() {
   if (!store.get('cfg', null)) { showSetup(false); return; }
@@ -1328,6 +1347,8 @@ function renderHome() {
         el('span', { class: 'riga-budget__valore' }, Math.round(x.s) + ' / ' + Math.round(x.b)));
     }), linkDs('Tutti', 'an-budget')));
   }
+  // 10/12/2026: investimenti, con la variazione dall'ultimo prezzo salvato e il titolo che si è mosso di più
+  { const t = tesseraInvestimenti(); if (t) parti.push(t); }
   // ultime operazioni (comprese quelle in coda)
   if (S.cfg) {
     const ult = conCoda(S.cfg.recent || []).slice(0, 3);
@@ -1339,7 +1360,7 @@ function renderHome() {
   }
   const last = store.get('lastSync', null), on = netOnline && navigator.onLine;
   parti.push(el('div', { class: 'stato-sync' }, el('span', { class: 'pallino', style: on ? '' : 'background:var(--muto)' }),
-    (on ? 'Online' : 'Offline') + (last ? ' · sincronizzato alle ' + new Date(last).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '')));
+    (on ? 'Online' : 'Offline') + (last ? ' · aggiornato ' + quandoFa(last) : '') + (matchMedia('(pointer: coarse)').matches ? ' · trascina giù per aggiornare' : '')));
   fill(box, parti);
   // le operazioni servono a stima, controlli e budget: se mancano o sono vecchie le carico e ridisegno
   if (!S.an || Date.now() - (S.an.ts || 0) > 3 * 60e3) caricaOperazioni(false).then(() => { if (S.view === 'home') renderHome(); }).catch(() => {});
@@ -4908,6 +4929,37 @@ function renderRend() {
     new Date(R.ts).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) + '.';
 }
 
+/* --- 10/12/2026: tessera Investimenti della Home --- */
+let rendHomeChiesto = 0;
+function tesseraInvestimenti() {
+  // i dati degli investimenti li chiedo in sottofondo (una volta ogni 30 minuti al massimo), senza le operazioni
+  if ((!S.rend || Date.now() - (S.rend.ts || 0) > 30 * 60e3) && !rendLoading && Date.now() - rendHomeChiesto > 30 * 60e3) {
+    rendHomeChiesto = Date.now();
+    api('rendimento').then(r => { S.rend = { transazioni: r.transazioni, titoli: r.titoli, storico: r.storico, oggi: r.oggi, ts: Date.now() }; store.set('rend', S.rend); if (S.view === 'home') renderHome(); }).catch(() => {});
+  }
+  if (!S.rend || !S.rend.transazioni || !S.rend.transazioni.length) return null;
+  let C; try { C = calcolaRend(); } catch (e) { return null; }
+  const R = S.rend;
+  let delta = 0, base = 0, dataSync = '';
+  const mosse = C.titoli.filter(t => t.qta > 1e-9 && t.live).map(t => {
+    const st = R.storico[t.isin] || [], u = st[st.length - 1];
+    if (!u || !u[1]) return null;
+    delta += t.qta * (t.prezzo - u[1]); base += t.qta * u[1]; if (u[0] > dataSync) dataSync = u[0];
+    return { t, pct: (t.prezzo - u[1]) / u[1] * 100 };
+  }).filter(Boolean).sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
+  const top = mosse[0];
+  return el('section', { class: 'tessera home-inv' },
+    el('a', { href: '#', class: 'home-inv__testa', onclick: e => { e.preventDefault(); go('st3'); } },
+      el('div', null, el('div', { class: 'etichetta' }, 'Investimenti'), el('div', { class: 'cifra', style: 'font-size:24px' }, numeroConta('home-inv', C.valore, eur0)),
+        el('div', { class: 'home-inv__sotto' }, base ? el('b', { class: delta >= 0 ? 't-verde' : 't-arancio' }, signed(delta) + ' (' + fmtPerc(delta / base * 100) + ')') : null,
+          base ? ' dall\'ultimo prezzo salvato' + (dataSync ? ' (' + giornoBreve(dataSync) + ')' : '') : el('b', { class: C.guadagno >= 0 ? 't-verde' : 't-arancio' }, signed(C.guadagno) + ' in tutto'))),
+      el('div', { class: 'home-inv__linea' }, lineaSvg(C.serie.slice(-12).map(x => x.valore), null, 120, 44)), frecciaDs()),
+    top && Math.abs(top.pct) >= 0.05 ? el('button', { type: 'button', class: 'voce voce--tocco home-inv__mossa', onclick: () => apriTitolo(top.t.isin) },
+      el('span', { class: 'rend-peso' + (top.pct < 0 ? ' rend-peso--perdita' : '') }, top.pct >= 0 ? '▲' : '▼'),
+      el('div', { class: 'voce__testi' }, el('div', { class: 'voce__titolo' }, 'Il più mosso: ' + (top.t.simbolo || top.t.nome)), el('div', { class: 'voce__sotto' }, top.t.nome)),
+      el('div', { class: 'voce__valore ' + (top.pct >= 0 ? 't-verde' : 't-arancio') }, fmtPerc(top.pct)), frecciaDs()) : null);
+}
+
 /* ======================= TITOLI e PAGINA DEL TITOLO (10/12/2026) ======================= */
 // Scheda Titoli: riepilogo, pesi, titoli posseduti e venduti, e le pagine Transazioni e Prezzi.
 // Pagina del titolo (st7): prezzo nel tempo con il tuo prezzo medio, guadagno, simulatore di vendita, operazioni.
@@ -5614,6 +5666,59 @@ function blocca() {
   mostraBlocco('accedi');
 }
 
+/* ======================= GESTI (10/12/2026) =======================
+   Trascina verso il basso in cima alla pagina per aggiornare; scorri a destra o a sinistra per cambiare scheda
+   (Investimenti, Controlli). Solo con il dito: col mouse restano il tasto Aggiorna e le schede. */
+(function gesti() {
+  const SOGLIA = 72;
+  const ind = el('div', { id: 'trascina', class: 'trascina', 'aria-hidden': 'true' });
+  ind.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>';
+  document.body.appendChild(ind);
+  let x0 = 0, y0 = 0, t0 = 0, modo = null, tira = 0, bersaglio = null;
+  const scorreOrizz = n => { for (let e = n; e && e !== document.body; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return true; } return false; };
+  const evita = n => !n || !n.closest || n.closest('input,textarea,select,canvas,.cursore,.foglio,#lock,.drawer,[data-no-gesti]') || document.body.classList.contains('bloccata');
+  const schede = () => { const v = $('v-' + S.view); return v && !v.classList.contains('hidden') ? v.querySelector('.inv-schede .segmenti, .ctrl-schede') : null; };
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || evita(e.target)) { modo = 'no'; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); modo = null; tira = 0; bersaglio = e.target;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (modo === 'no' || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    if (!modo) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.5 && window.scrollY <= 0 && !$('btnRefresh').classList.contains('spin')) modo = 'aggiorna';
+      else if (Math.abs(dx) > Math.abs(dy) * 2 && schede() && !scorreOrizz(bersaglio)) modo = 'scheda';
+      else { modo = 'no'; return; }
+    }
+    if (modo === 'aggiorna') {
+      tira = Math.min(120, dy * 0.5);
+      ind.style.transform = 'translate(-50%,' + (tira - 44) + 'px) rotate(' + (tira * 3) + 'deg)';
+      ind.style.opacity = Math.min(1, tira / SOGLIA);
+      ind.classList.toggle('trascina--pronto', tira >= SOGLIA);
+    }
+  }, { passive: true });
+  const chiudi = () => { ind.classList.remove('trascina--pronto'); ind.style.transform = ''; ind.style.opacity = ''; };
+  document.addEventListener('touchend', e => {
+    if (modo === 'aggiorna') {
+      if (tira >= SOGLIA) {
+        ind.classList.add('trascina--gira'); ind.style.transform = 'translate(-50%,24px)'; ind.style.opacity = 1;
+        aggiornaVista(true);
+        const fine = () => { if ($('btnRefresh').classList.contains('spin')) return setTimeout(fine, 150); ind.classList.remove('trascina--gira'); chiudi(); };
+        setTimeout(fine, 300);
+      } else chiudi();
+    } else if (modo === 'scheda') {
+      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2 && Date.now() - t0 < 700) {
+        const box = schede(), b = box ? [...box.querySelectorAll('button')] : [], i = b.findIndex(x => x.getAttribute('aria-pressed') === 'true');
+        const j = i + (dx < 0 ? 1 : -1);
+        if (i >= 0 && j >= 0 && j < b.length) b[j].click();
+      }
+    }
+    modo = null;
+  }, { passive: true });
+})();
+
 /* --- avvio --- */
 async function avviaConAccesso() {
   if (inProva()) { $('lockUser').value = 'Prova'; S.onb = false; sblocca(); return; } // modalità prova: niente password
@@ -5767,6 +5872,9 @@ $('lockOfferNo').onclick = () => { store.set('auth', Object.assign({}, accLocale
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) nascostaDa = Date.now();
   else if (accessoOk && nascostaDa && Date.now() - nascostaDa > BLOCCO_DOPO) blocca();
+  // 10/12/2026: tornando nell'app dopo un po' i dati si aggiornano da soli, senza toccare niente
+  else if (accessoOk && avviato && Date.now() - (store.get('lastSync', 0) || 0) > 5 * 60e3) aggiornaVista(false);
+  if (!document.hidden) renderAggiornato();
 });
 
 /* --- sessione scaduta (risposta dello script) --- */
