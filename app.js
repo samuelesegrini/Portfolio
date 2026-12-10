@@ -389,13 +389,14 @@ function verificaCampi(...ids) {
 }
 function azzeraCampi(...ids) { ids.forEach(id => { const i = $(id); if (i) { i._toccato = false; statoCampo(i, null); } }); }
 const URL_APP = /^https:\/\/script\.google\.com\/macros\/s\/[^/\s]+\/exec$/;
-$('cfgUrl').dataset.aiuto = 'In Apps Script: Esegui il deployment › Gestisci deployment › copia l\'URL dell\'App web.';
-$('cfgKey').dataset.aiuto = 'Il testo che compare eseguendo creaChiave() nell\'editor dello script.';
-regolaCampo($('cfgUrl'), v => { v = v.trim(); if (!v) return 'Incolla l\'indirizzo dell\'App web.';
+// 10/12/2026: aiuti passo per passo (prima dicevano solo "il testo che compare eseguendo creaChiave()")
+$('cfgUrl').dataset.aiuto = 'Dove trovarlo: in Apps Script premi Esegui il deployment › Gestisci deployment e copia l\'URL sotto "App web". Inizia con https://script.google.com/macros/s/ e finisce con /exec.';
+$('cfgKey').dataset.aiuto = 'Dove trovarla: in Apps Script scegli la funzione creaChiave nel menu in alto e premi Esegui. La chiave compare nel Registro di esecuzione in basso: copiala tutta.';
+regolaCampo($('cfgUrl'), v => { v = v.trim(); if (!v) return 'Incolla l\'indirizzo dello script.';
   if (!/^https:\/\/script\.google\.com\/macros\/s\//.test(v)) return 'Deve iniziare con https://script.google.com/macros/s/';
   if (!/\/exec$/.test(v)) return v.endsWith('/dev') ? 'Questo è l\'indirizzo di prova (/dev): usa quello che finisce con /exec.' : 'Deve finire con /exec.';
   return URL_APP.test(v) ? '' : 'L\'indirizzo non è valido: copialo di nuovo dalla pagina del deployment.'; }, 'Indirizzo corretto.');
-regolaCampo($('cfgKey'), v => v.trim() ? (v.trim().length < 16 ? 'La chiave sembra troppo corta: copiala tutta.' : '') : 'Incolla la chiave.');
+regolaCampo($('cfgKey'), v => v.trim() ? (v.trim().length < 16 ? 'La chiave sembra troppo corta: copiala tutta.' : '') : 'Incolla la chiave dello script.');
 /* 10/12/2026: modalità prova con i dati inventati di demo.js, senza collegare il foglio */
 const inProva = () => { const c = store.get('cfg', null); return !!(c && c.url === 'demo'); };
 const CHIAVI_PROVA = ['cfg', 'init', 'stats', 'queue', 'tok', 'auth', 'lastSync', 'an', 'cat', 'cc', 'gc', 'rend', 'st1', 'st2', 'impDraft'];
@@ -417,7 +418,8 @@ $('provaEsci').onclick = esciDallaProva;
 $('provaBarra').classList.toggle('hidden', !inProva());
 $('cfgSave').onclick = async () => {
   const url = $('cfgUrl').value.trim(), key = $('cfgKey').value.trim();
-  if (!url && !key) {
+  // svuotare i due campi scollega l'app, ma solo se era collegata: al primo avvio mostro cosa manca (10/12/2026)
+  if (!url && !key && store.get('cfg', null)) {
     if (NELL_APP) { await invoke('archivio_elimina'); location.reload(); return; } // nell'app: via tutto l'archivio
     ['cfg', 'init', 'stats', 'queue', 'tok', 'auth'].forEach(store.del); location.reload(); return;
   }
