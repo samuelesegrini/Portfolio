@@ -417,7 +417,8 @@ $('provaEsci').onclick = esciDallaProva;
 $('provaBarra').classList.toggle('hidden', !inProva());
 $('cfgSave').onclick = async () => {
   const url = $('cfgUrl').value.trim(), key = $('cfgKey').value.trim();
-  if (!url && !key) {
+  // svuotare i due campi scollega l'app, ma solo se era collegata: al primo avvio mostro cosa manca (10/12/2026)
+  if (!url && !key && store.get('cfg', null)) {
     if (NELL_APP) { await invoke('archivio_elimina'); location.reload(); return; } // nell'app: via tutto l'archivio
     ['cfg', 'init', 'stats', 'queue', 'tok', 'auth'].forEach(store.del); location.reload(); return;
   }
