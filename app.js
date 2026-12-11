@@ -427,7 +427,7 @@ $('cfgProva').onclick = entraInProva;
 /* 11/12/2026: backend Supabase al posto di Apps Script (doppio binario: si torna indietro dalle Impostazioni) */
 const conSupabase = () => { const c = store.get('cfg', null); return !!(c && c.url === 'supabase' && window.SB); };
 if ($('cfgSupabase')) $('cfgSupabase').onclick = () => {
-  ['init', 'stats', 'queue', 'tok', 'auth', 'lastSync'].forEach(store.del);
+  ['init', 'stats', 'queue', 'tok', 'auth', 'lastSync', 'an', 'cat', 'cc', 'gc', 'rend', 'st1', 'st2', 'banca'].forEach(store.del); // niente dati del foglio rimasti in memoria
   store.set('cfg', { url: 'supabase', key: '' });
   location.reload();
 };

@@ -319,6 +319,8 @@
     },
 
     async categorie() {
+      let b0 = await basi(true);
+      if (!b0.cat.length) await q(client().rpc('crea_categorie_base')); // anche se la pagina Categorie si apre prima della Home
       const b = await basi(true), m = await tuttiMov('data,categoria_id,importo'), uso = {};
       m.forEach(r => { const f = (b.byId[r.categoria_id] || {}).nome; if (!f) return;
         const o = uso[f] || (uso[f] = { figlio: f, n: 0, entrate: 0, uscite: 0, ultima: '' });
