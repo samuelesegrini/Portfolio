@@ -45,6 +45,10 @@ const store = {
   }
 };
 // 11/12/2026: la sessione Supabase passa da store: nell'app Tauri finisce nell'archivio cifrato (archivio.rs)
+// 11/12/2026: ritorno dalla banca (Edge Function banca-ritorno): ?banca=ok|errore&dettaglio=...
+(() => { const p = new URLSearchParams(location.search), e = p.get('banca'); if (!e) return;
+  const d = p.get('dettaglio') || ''; history.replaceState(null, '', location.pathname);
+  setTimeout(() => typeof toast === 'function' && toast(e === 'ok' ? 'Banca collegata' + (Number(d) ? ': ' + d + ' movimenti da confermare in Importa' : '') : 'Collegamento non riuscito: ' + d, e !== 'ok'), 1500); })();
 window.SB_STORAGE = { getItem: k => store.get('sb_' + k, null), setItem: (k, v) => { store.set('sb_' + k, v); }, removeItem: k => store.del('sb_' + k) };
 const fmtEur = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
 const fmtEur0 = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
@@ -296,7 +300,7 @@ function showSetup(editing) {
   $('setupBack').classList.toggle('hidden', !editing);
   $('cfgProva').classList.toggle('hidden', !!editing || !window.DEMO);
   if (editing && !setupInStoria) { history.pushState({ impostazioni: true }, ''); setupInStoria = true; }
-  $('cfgMsg').textContent = editing ? 'Puoi cambiare indirizzo o chiave. Per scollegare questo dispositivo, svuota i campi e premi Collega.' : '';
+  $('cfgMsg').textContent = editing && c && c.url === 'supabase' ? 'Ora usi Supabase. Per tornare al foglio incolla indirizzo e chiave dello script e premi Collega.' : editing ? 'Puoi cambiare indirizzo o chiave. Per scollegare questo dispositivo, svuota i campi e premi Collega.' : '';
   $('bkBox').classList.toggle('hidden', !editing);
   $('accBox').classList.toggle('hidden', !editing);
   if (editing) renderAccesso();
@@ -5444,10 +5448,37 @@ function sessioneScaduta(m) {
 }
 
 /* --- Impostazioni › Accesso --- */
+/* 11/12/2026: Impostazioni › Accesso con il backend Supabase (email, secondo fattore, uscita) */
+async function renderAccessoSupabase(riga) {
+  fill($('accStato'), [riga('Stato', 'lettura…')]); fill($('accAzioni'), []);
+  let i;
+  try { i = await SB.info(); } catch (e) { fill($('accStato'), [riga('Stato', el('span', { class: 'no' }, e.message))]); return; }
+  const data = d => d ? fmtDataOra(Date.parse(d)) : '—';
+  fill($('accStato'), [
+    riga('Account', el('b', null, i.email || '—')),
+    riga('Server', 'Supabase (Francoforte)'),
+    riga('Secondo fattore', i.totp ? el('span', { class: 'ok' }, 'app di autenticazione attiva') : el('span', { class: 'no' }, 'non attivo')),
+    riga('Ultimo accesso', data(i.ultimoAccesso))]);
+  const pwd = el('input', { class: 'f', type: 'password', autocomplete: 'new-password', placeholder: 'Nuova password (almeno 12 caratteri)' });
+  const salvaPwd = el('button', { class: 'btn ghost', type: 'button' }, 'Salva password');
+  const boxPwd = el('div', { class: 'hidden stack' }, pwd, salvaPwd);
+  salvaPwd.onclick = async () => { try { await SB.cambiaPassword(pwd.value); pwd.value = ''; boxPwd.classList.add('hidden'); toast('Password cambiata'); } catch (e) { toast('Errore: ' + e.message, true); } };
+  const esciTutti = el('button', { class: 'btn ghost', type: 'button' }, 'Esci da tutti i dispositivi');
+  esciTutti.onclick = async () => {
+    if (!confirmTwice(esciTutti, 'Sicuro? Tocca di nuovo')) return;
+    try { await api('logoutTutti'); } catch (e) { toast('Errore: ' + e.message, true); return; }
+    location.reload();
+  };
+  fill($('accAzioni'), [
+    el('button', { class: 'btn ghost', type: 'button', onclick: () => boxPwd.classList.toggle('hidden') }, 'Cambia password'), boxPwd,
+    el('button', { class: 'btn ghost', type: 'button', onclick: async () => { await SB.esci(); location.reload(); } }, 'Esci'),
+    esciTutti]);
+}
 async function renderAccesso() {
   const box = $('accBox'); if (!box) return;
-  const a = accLocale();
   const riga = (k, ...v) => el('div', { class: 'riga' }, el('span', { class: 'k' }, k), el('span', null, ...v));
+  if (conSupabase()) return renderAccessoSupabase(riga); // 11/12/2026
+  const a = accLocale();
   if (!a) { fill($('accStato'), [riga('Stato', el('span', { class: 'no' }, 'non attivo'), ' · aggiorna Code.gs e riapri l\'app per creare utente e password')]); fill($('accAzioni'), []); return; }
   const bioOk = await bioDisponibile();
   fill($('accStato'), [

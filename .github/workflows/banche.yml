@@ -1,0 +1,20 @@
+# 11/12/2026: lettura dalle banche ogni 6 ore (prima: attivatore sincronizzaBanche di Code.gs).
+# Segreto: CRON_TOKEN (lo stesso passato alle Edge Functions dal workflow "Supabase deploy").
+name: Banche
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  leggi:
+    runs-on: ubuntu-latest
+    env:
+      CRON_TOKEN: ${{ secrets.CRON_TOKEN }}
+    steps:
+      - name: Lettura
+        if: env.CRON_TOKEN != ''
+        run: |
+          curl -sS --fail-with-body -X POST -H "Authorization: Bearer $CRON_TOKEN" \
+            https://ybpqztpevisbbuqkyjcm.supabase.co/functions/v1/banca

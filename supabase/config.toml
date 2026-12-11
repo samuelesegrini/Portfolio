@@ -35,3 +35,9 @@ verify_enabled = true
 
 [functions.prezzi-titoli]
 verify_jwt = true
+
+[functions.banca]
+verify_jwt = false
+
+[functions.banca-ritorno]
+verify_jwt = false
