@@ -1,0 +1,50 @@
+# 11/12/2026: backup notturno del database (il piano Free non ne fa).
+# pg_dump cifrato con una passphrase e caricato fuori da GitHub con rclone.
+# Segreti: SUPABASE_DB_URL (stringa di connessione "Session pooler"), BACKUP_PASSPHRASE,
+# RCLONE_CONF (configurazione rclone con un remote chiamato "backup").
+name: Backup
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Controlla i segreti
+        id: pronto
+        run: echo "ok=$([ -n "$SUPABASE_DB_URL" ] && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
+      - if: steps.pronto.outputs.ok == '1'
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - if: steps.pronto.outputs.ok == '1'
+        name: Dump e cifratura
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          f="finanze-$(date -u +%Y%m%d).sql"
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f schema.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" --data-only --use-copy -f dati.sql
+          cat schema.sql dati.sql > "$f"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
+              --symmetric --cipher-algo AES256 -o "$f.gpg" "$f"
+          shred -u schema.sql dati.sql "$f"
+          echo "FILE=$f.gpg" >> "$GITHUB_ENV"
+      - if: steps.pronto.outputs.ok == '1'
+        name: Carica fuori da GitHub
+        env:
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq rclone >/dev/null
+          printf '%s' "$RCLONE_CONF" > rclone.conf
+          rclone --config rclone.conf copy "$FILE" backup:finanze-backup/
+          # tiene gli ultimi 30 giorni
+          rclone --config rclone.conf delete --min-age 30d backup:finanze-backup/
+          shred -u rclone.conf

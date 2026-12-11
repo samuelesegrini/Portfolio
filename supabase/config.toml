@@ -1,0 +1,37 @@
+# 11/12/2026: progetto Supabase dell'app Finanze (fase 1 del piano di migrazione).
+# Serve a `supabase start` (test locali e CI). Il progetto vero sta a Francoforte (eu-central-1).
+project_id = "finanze"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 5000
+
+[db]
+port = 54322
+major_version = 15
+
+[studio]
+enabled = false
+
+[inbucket]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "https://clmb01.github.io/Portfolio/"
+jwt_expiry = 3600
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+
+[auth.mfa]
+max_enrolled_factors = 10
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
