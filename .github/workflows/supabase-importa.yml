@@ -1,0 +1,27 @@
+# 11/12/2026: carica dati in Supabase (fase 3). Senza file usa i dati di prova di demo.js.
+# Segreto: SUPABASE_SERVICE_ROLE_KEY. Variabile: SUPABASE_EMAIL (l'account creato dall'app).
+name: Supabase importa
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-g9s7qt]
+    paths: ['scripts/importa-supabase.mjs', 'scripts/esempio-supabase.mjs', '.github/workflows/supabase-importa.yml']
+permissions:
+  contents: read
+jobs:
+  importa:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: https://ybpqztpevisbbuqkyjcm.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      EMAIL: ${{ vars.SUPABASE_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Controlla i segreti
+        id: pronto
+        run: echo "ok=$([ -n "$SUPABASE_SERVICE_ROLE_KEY" ] && [ -n "$EMAIL" ] && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
+      - if: steps.pronto.outputs.ok == '1'
+        run: node scripts/esempio-supabase.mjs > esempio.json && node scripts/importa-supabase.mjs esempio.json "$EMAIL" --svuota
