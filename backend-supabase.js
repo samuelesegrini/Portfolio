@@ -484,6 +484,15 @@
         if (!figlio) { const nc = nomiCat.find(z => (' ' + nt + ' ').indexOf(' ' + z[0] + ' ') >= 0); if (nc) { figlio = nc[1]; fonte = 'parola chiave'; } }
         out.push({ hash, chiave, stato, rif: null, figlio, padre: figlio ? padreDi[figlio] : null, fonte });
       }
+      // 11/12/2026: classificatore (Naive Bayes sul tuo storico) per i testi senza regola né somiglianza
+      const senza = out.map((o, k) => o.figlio ? -1 : k).filter(k => k >= 0);
+      if (senza.length) {
+        try {
+          const cl = await q(client().rpc('suggerisci_categorie', { testi: senza.map(k => [righe[k].nome, righe[k].descrizione].filter(Boolean).join(' ')) }));
+          cl.forEach(c => { const o = out[senza[c.i - 1]], f = b.byId[c.categoria_id];
+            if (o && f && Number(c.probabilita) >= 0.6) { o.figlio = f.nome; o.padre = padreDi[f.nome]; o.fonte = 'classificatore ' + Math.round(c.probabilita * 100) + '%'; } });
+        } catch (e) { /* senza classificatore restano da scegliere a mano */ }
+      }
       return { conto, righe: out };
     },
 
