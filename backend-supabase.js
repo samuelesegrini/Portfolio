@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB_URL = 'https://ybpqztpevisbbuqkyjcm.supabase.co';
-  const SB_KEY = ''; // chiave publishable (pubblica per progetto): Supabase › Project Settings › API Keys
+  const SB_KEY = 'sb_publishable_hRXX7fT6K55jOuS6cGVb2w_VA5V0f5g'; // chiave publishable (pubblica per progetto): Supabase › Project Settings › API Keys
   const RECENT_N = 20;
   let sb = null;
 
