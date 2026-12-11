@@ -22,4 +22,4 @@ jobs:
         with:
           version: latest
       - run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
-      - run: supabase db push
+      - run: supabase db push --remote
