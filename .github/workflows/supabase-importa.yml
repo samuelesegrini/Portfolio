@@ -1,4 +1,4 @@
-# 11/12/2026: carica dati in Supabase (fase 3). Senza file usa i dati di prova di demo.js.
+# 11/12/2026: carica dati in Supabase (fase 3), con controllo dei totali. Senza file usa i dati di prova di demo.js.
 # Segreto: SUPABASE_SERVICE_ROLE_KEY. Variabile: SUPABASE_EMAIL (l'account creato dall'app).
 name: Supabase importa
 on:

@@ -171,6 +171,23 @@
     }
   }
 
+  // 11/12/2026: come normTesto_, chiaveMovimento_ e impronta_ di Code.gs (stessi risultati per non perdere i doppioni)
+  function normTesto(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/\b(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b/g, ' ')
+      .replace(/[^a-z]+/g, ' ')
+      .replace(/\b(srl|snc|sas|spa|di|del|della|e|il|la|lo|le|per|mese|www|it|com)\b/g, ' ')
+      .replace(/\b[a-z]\b/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function chiaveMovimento(r) {
+    const bonifico = /bonific|giroconto|sepa|addebito/i.test(r.tipologia || '');
+    return normTesto(bonifico ? (r.descrizione || r.nome) : (r.nome || r.descrizione)).split(' ').slice(0, 4).join(' ');
+  }
+  async function impronta(conto, data, importo, testo) {
+    const raw = [String(conto).toLowerCase(), data, Number(importo).toFixed(2), normTesto(testo)].join('|');
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)));
+    return btoa(String.fromCharCode(...h)).replace(/\+/g, '-').replace(/\//g, '_').slice(0, 22);
+  }
   async function banca(corpo) {
     const r = await client().functions.invoke('banca', { body: corpo });
     if (r.error) { let m = r.error.message; try { m = (await r.error.context.json()).error || m; } catch (e) { /* risposta non JSON */ } throw new Error(m); }
@@ -405,6 +422,7 @@
     bancaCollega: (x) => banca({ azione: 'collega', banca: x.banca }),
     bancaScollega: (x) => banca({ azione: 'scollega', banca: x.banca }),
     bancaSincronizza: () => banca({ azione: 'sincronizza' }),
+    async bancaAnnulla(x) { await q(client().rpc('annulla_automatico', { id_banca: x.id })); return banca({ azione: 'stato' }); },
     async bancaDaRivedere(x) {
       const b = await basi(), id = b.contoId[x.conto];
       const r = id ? await q(client().from('movimenti_banca').select('id,data,importo,nome,descrizione,tipologia')
@@ -414,6 +432,71 @@
 
     async logoutTutti() { await client().auth.signOut({ scope: 'global' }); return {}; },
 
+    async importPreview(x) {
+      const righe = (x.righe || []).slice(0, 1000);
+      if (!righe.length) throw new Error('Nessun movimento nel file');
+      const b = await basi(true);
+      let conto;
+      if (x.banca) {
+        if (!b.contoId[x.conto]) throw new Error('Conto non trovato: ' + x.conto);
+        conto = { nome: x.conto, fonte: 'banca', come: 'collegamento con la banca' };
+      } else {
+        const iban = String(x.iban || '').replace(/\s/g, '').toUpperCase();
+        const det = await q(client().from('conti').select('nome,iban'));
+        let hit = iban && det.find(c => String(c.iban || '').replace(/\s/g, '').toUpperCase() === iban), come = 'IBAN ' + iban;
+        if (!hit) { hit = det.find(c => /hype/i.test(c.nome)); come = iban ? 'IBAN non trovato, uso il conto predefinito' : 'conto predefinito'; }
+        if (!hit) throw new Error('IBAN non presente nei conti: aggiungilo al conto giusto');
+        conto = { nome: hit.nome, fonte: 'Supabase', come };
+      }
+      const padreDi = {};
+      b.cat.filter(c => c.padre_id).forEach(f => { padreDi[f.nome] = (b.byId[f.padre_id] || {}).nome; });
+      const regole = {};
+      (await q(client().from('regole_categorie').select('chiave,categoria_id'))).forEach(r => { const f = b.byId[r.categoria_id]; if (f) regole[r.chiave] = f.nome; });
+      const storia = await tuttiMov('data,conto_id,importo,categoria_id,descrizione,impronta');
+      const importati = {}, stessi = {}, storico = [];
+      storia.forEach(m => {
+        if (m.impronta) importati[m.impronta] = true;
+        const k = (b.contoNome[m.conto_id] || '').toLowerCase() + '|' + m.data + '|' + Number(m.importo).toFixed(2);
+        stessi[k] = true;
+        const f = b.byId[m.categoria_id], t = normTesto(m.descrizione);
+        if (t && f && f.padre_id) storico.push([t, f.nome]);
+      });
+      const nomiCat = Object.keys(padreDi).map(f => [normTesto(f), f]).filter(z => z[0].length >= 4);
+      const SINONIMI = [[/retribuz|stipendio|cedolino/, 'Stipendio'], [/canone/, 'Canone ContoCorrente'], [/amzn|amazon/, 'Amazon'],
+        [/autostrad|telepass/, 'Autostrada'], [/parchegg|easypark|telepark/, 'Parcheggi'], [/farmaci/, 'Farmacia'],
+        [/\b(eni|esso|q8|tamoil|ip|carburant|benzin)\b/, 'Benzina'], [/now tv|nowtv/, 'NowTv']].filter(z => padreDi[z[1]]);
+      const out = [];
+      for (const r of righe) {
+        const importo = Math.round(Number(r.importo) * 100) / 100, testo = [r.nome, r.descrizione].filter(Boolean).join(' ');
+        const chiave = chiaveMovimento(r), hash = await impronta(conto.nome, String(r.data || ''), importo, testo);
+        let stato = 'nuovo';
+        if (importati[hash]) stato = 'importato';
+        else if (stessi[conto.nome.toLowerCase() + '|' + r.data + '|' + importo.toFixed(2)]) stato = 'doppione';
+        let figlio = null, fonte = null;
+        if (chiave && regole[chiave]) { figlio = regole[chiave]; fonte = 'regola'; }
+        if (!figlio && chiave) {
+          const conta = {};
+          storico.forEach(h => { if (h[0].indexOf(chiave) >= 0) conta[h[1]] = (conta[h[1]] || 0) + 1; });
+          const best = Object.keys(conta).sort((p, s) => conta[s] - conta[p])[0];
+          if (best) { figlio = best; fonte = 'storico'; }
+        }
+        const nt = normTesto(testo);
+        if (!figlio) { const sy = SINONIMI.find(z => z[0].test(nt)); if (sy) { figlio = sy[1]; fonte = 'parola chiave'; } }
+        if (!figlio) { const nc = nomiCat.find(z => (' ' + nt + ' ').indexOf(' ' + z[0] + ' ') >= 0); if (nc) { figlio = nc[1]; fonte = 'parola chiave'; } }
+        out.push({ hash, chiave, stato, rif: null, figlio, padre: figlio ? padreDi[figlio] : null, fonte });
+      }
+      // 11/12/2026: classificatore (Naive Bayes sul tuo storico) per i testi senza regola né somiglianza
+      const senza = out.map((o, k) => o.figlio ? -1 : k).filter(k => k >= 0);
+      if (senza.length) {
+        try {
+          const cl = await q(client().rpc('suggerisci_categorie', { testi: senza.map(k => [righe[k].nome, righe[k].descrizione].filter(Boolean).join(' ')) }));
+          cl.forEach(c => { const o = out[senza[c.i - 1]], f = b.byId[c.categoria_id];
+            if (o && f && Number(c.probabilita) >= 0.6) { o.figlio = f.nome; o.padre = padreDi[f.nome]; o.fonte = 'classificatore ' + Math.round(c.probabilita * 100) + '%'; } });
+        } catch (e) { /* senza classificatore restano da scegliere a mano */ }
+      }
+      return { conto, righe: out };
+    },
+
     async importCommit(x) {
       const b = await basi();
       const righe = (x.righe || []).slice(0, 1000).map(o => Object.assign(
@@ -422,7 +505,13 @@
       if (!righe.length && !x.banca) throw new Error('Nessun movimento da importare');
       const r = righe.length ? (await q(client().rpc('importa_movimenti', { righe })))[0] : { inseriti: 0, doppioni: 0 };
       if (x.banca && (x.bancaVisti || []).length) await q(client().rpc('segna_movimenti_banca', { ids: x.bancaVisti }));
-      return { importate: r.inseriti, saltate: r.doppioni, regoleNuove: 0, recent: await recenti(b) };
+      // regole apprese (come IM01): chiave dell'esercente -> ultima categoria scelta
+      const reg = {};
+      (x.righe || []).forEach(o => { if (o.chiave && b.figlioId[o.figlio]) reg[o.chiave] = b.figlioId[o.figlio]; });
+      const prima = new Set((await q(client().from('regole_categorie').select('chiave'))).map(z => z.chiave));
+      const nuove = Object.entries(reg).map(([chiave, categoria_id]) => ({ chiave, categoria_id }));
+      if (nuove.length) await q(client().rpc('impara_regole', { regole: nuove })); // utilizzi + 1 se la categoria è la stessa
+      return { importate: r.inseriti, saltate: r.doppioni, regoleNuove: nuove.filter(z => !prima.has(z.chiave)).length, recent: await recenti(b) };
     }
   };
 

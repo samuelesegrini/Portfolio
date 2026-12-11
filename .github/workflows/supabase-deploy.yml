@@ -1,4 +1,4 @@
-# 11/12/2026: applica le migrazioni al progetto Supabase (Francoforte). Solo a mano.
+# 11/12/2026: applica migrazioni, funzioni e segreti al progetto Supabase (Francoforte).
 # Segreti: SUPABASE_ACCESS_TOKEN (token personale), SUPABASE_DB_PASSWORD.
 name: Supabase deploy
 on:
@@ -33,4 +33,4 @@ jobs:
           set -euo pipefail
           args=()
           for k in EB_APP_ID EB_CHIAVE CRON_TOKEN; do [ -n "${!k}" ] && args+=("$k=${!k}"); done
-          if [ ${#args[@]} -gt 0 ]; then supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" "${args[@]}"; else echo "Nessun segreto delle banche impostato."; fi
+          if [ ${#args[@]} -gt 0 ]; then supabase secrets set --remote --yes "${args[@]}"; else echo "Nessun segreto delle banche impostato."; fi
