@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [app-tauri, claude/project-thread-g9s7qt]
-    paths: ['supabase/migrations/**', '.github/workflows/supabase-deploy.yml']
+    paths: ['supabase/migrations/**', 'supabase/config.toml', '.github/workflows/supabase-deploy.yml']
 permissions:
   contents: read
 env:
