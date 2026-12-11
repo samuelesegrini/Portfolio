@@ -419,5 +419,17 @@
     }
   }
 
-  window.SB = { accedi, risposta, esci: () => client().auth.signOut() };
+  // 11/12/2026: dati dell'account per Impostazioni › Accesso
+  async function info() {
+    const u = (await client().auth.getUser()).data.user, l = await livello();
+    const f = u ? await q(client().auth.mfa.listFactors()) : { totp: [] };
+    return { email: u && u.email, creato: u && u.created_at, ultimoAccesso: u && u.last_sign_in_at,
+      livello: l && l.currentLevel, totp: (f.totp || []).filter(x => x.status === 'verified').length };
+  }
+  async function cambiaPassword(pwd) {
+    if (String(pwd || '').length < 12) throw new Error('La password deve avere almeno 12 caratteri');
+    await q(client().auth.updateUser({ password: pwd }));
+  }
+
+  window.SB = { info, cambiaPassword, accedi, risposta, esci: () => client().auth.signOut() };
 })();
