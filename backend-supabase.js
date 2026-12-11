@@ -1,0 +1,276 @@
+/* 11/12/2026: backend Supabase (fase 2 del piano di migrazione).
+ * Stessa firma di api(action, extra) di app.js: risposta(action, extra) restituisce lo stesso JSON di Code.gs.
+ * Accesso: email + password, poi codice TOTP (le regole RLS vogliono aal2). Attivo con cfg.url === 'supabase'. */
+(function () {
+  'use strict';
+  const SB_URL = 'https://ybpqztpevisbbuqkyjcm.supabase.co';
+  const SB_KEY = ''; // chiave publishable (pubblica per progetto): Supabase › Project Settings › API Keys
+  const RECENT_N = 20;
+  let sb = null;
+
+  function client() {
+    if (sb) return sb;
+    if (!window.supabase) throw new Error('Libreria Supabase non caricata');
+    const key = SB_KEY || (JSON.parse(localStorage.getItem('cfg') || 'null') || {}).key;
+    if (!key) throw new Error('Chiave Supabase mancante');
+    sb = window.supabase.createClient(SB_URL, key, {
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'sb-finanze', storage: window.SB_STORAGE || localStorage }
+    });
+    return sb;
+  }
+  const attivo = () => { try { return (JSON.parse(localStorage.getItem('cfg') || 'null') || {}).url === 'supabase'; } catch (e) { return false; } };
+  const err = (e) => { throw new Error(e && e.message || String(e)); };
+  const q = async (p) => { const r = await p; if (r.error) err(r.error); return r.data; };
+
+  /* ---------------- accesso ---------------- */
+  async function livello() {
+    const r = await client().auth.mfa.getAuthenticatorAssuranceLevel();
+    if (r.error) return null;
+    return r.data; // { currentLevel, nextLevel }
+  }
+
+  function h(tag, attrs, ...figli) {
+    const e = document.createElement(tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => k === 'on' ? Object.entries(v).forEach(([ev, f]) => e.addEventListener(ev, f)) : e.setAttribute(k, v));
+    figli.flat().forEach(f => f != null && e.append(f.nodeType ? f : String(f)));
+    return e;
+  }
+
+  // Schermata d'accesso propria: risolve quando la sessione è aal2
+  function accedi() {
+    return new Promise(fine => {
+      const box = h('div', { class: 'sb-accesso', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Accesso' });
+      const msg = h('p', { class: 'sb-msg', role: 'alert' });
+      document.body.append(box);
+      const chiudi = () => { box.remove(); fine(); };
+      const schermo = (...c) => { box.replaceChildren(h('div', { class: 'sb-card' }, h('h2', null, 'Finanze'), ...c, msg)); msg.textContent = ''; };
+      const prova = (btn, f) => async (ev) => {
+        ev.preventDefault(); btn.disabled = true; msg.textContent = '';
+        try { await f(); } catch (e) { msg.textContent = e.message; } finally { btn.disabled = false; }
+      };
+
+      async function avanti() {
+        const l = await livello();
+        if (!l || !l.currentLevel) return passo1();
+        if (l.currentLevel === 'aal2') return chiudi();
+        const f = await q(client().auth.mfa.listFactors());
+        const totp = (f.totp || []).find(x => x.status === 'verified');
+        return totp ? passoCodice(totp.id) : passoAttiva();
+      }
+
+      function passo1() {
+        const email = h('input', { type: 'email', autocomplete: 'username', placeholder: 'Email', required: '' });
+        const pwd = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Password', required: '', minlength: '12' });
+        const entra = h('button', { class: 'btn', type: 'submit' }, 'Accedi');
+        const crea = h('button', { class: 'btn ghost', type: 'button' }, 'Crea account');
+        const form = h('form', null, email, pwd, entra, crea);
+        form.addEventListener('submit', prova(entra, async () => {
+          await q(client().auth.signInWithPassword({ email: email.value.trim(), password: pwd.value }));
+          await avanti();
+        }));
+        crea.addEventListener('click', prova(crea, async () => {
+          if (pwd.value.length < 12) throw new Error('La password deve avere almeno 12 caratteri');
+          await q(client().auth.signUp({ email: email.value.trim(), password: pwd.value, options: { emailRedirectTo: location.href.split('#')[0] } }));
+          msg.textContent = 'Ti abbiamo mandato un\'email: apri il link per confermare, poi accedi.';
+        }));
+        schermo(h('p', null, 'Accedi con email e password.'), form);
+      }
+
+      function campoCodice() {
+        return h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: '6', placeholder: 'Codice a 6 cifre', required: '' });
+      }
+
+      function passoCodice(fid) {
+        const cod = campoCodice(), ok = h('button', { class: 'btn', type: 'submit' }, 'Verifica');
+        const esci = h('button', { class: 'btn ghost', type: 'button', on: { click: async () => { await client().auth.signOut(); passo1(); } } }, 'Cambia account');
+        const form = h('form', null, cod, ok, esci);
+        form.addEventListener('submit', prova(ok, async () => {
+          await q(client().auth.mfa.challengeAndVerify({ factorId: fid, code: cod.value.trim() }));
+          await avanti();
+        }));
+        schermo(h('p', null, 'Scrivi il codice dell\'app di autenticazione.'), form);
+        cod.focus();
+      }
+
+      async function passoAttiva() {
+        // fattori non verificati rimasti da un tentativo precedente: li tolgo
+        const f = await q(client().auth.mfa.listFactors());
+        for (const x of (f.all || []).filter(x => x.status !== 'verified')) await client().auth.mfa.unenroll({ factorId: x.id });
+        const r = await q(client().auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Finanze ' + Date.now() }));
+        const cod = campoCodice(), ok = h('button', { class: 'btn', type: 'submit' }, 'Attiva');
+        const form = h('form', null, cod, ok);
+        form.addEventListener('submit', prova(ok, async () => {
+          await q(client().auth.mfa.challengeAndVerify({ factorId: r.id, code: cod.value.trim() }));
+          await avanti();
+        }));
+        schermo(
+          h('p', null, 'Il secondo fattore è obbligatorio. Inquadra il codice con un\'app di autenticazione (per esempio Aegis, 2FAS o Google Authenticator), poi scrivi il codice che mostra.'),
+          h('img', { src: r.totp.qr_code, alt: 'Codice QR per l\'app di autenticazione', width: '200', height: '200' }),
+          h('p', { class: 'sb-segreto' }, 'Oppure inserisci a mano: ', h('code', null, r.totp.secret)),
+          form);
+      }
+
+      avanti().catch(e => { passo1(); msg.textContent = e.message; });
+    });
+  }
+
+  /* ---------------- dati di base ---------------- */
+  let cache = null; // { conti: [{id,nome}], cat: [{id,nome,padre_id}] }
+  async function basi(forza) {
+    if (cache && !forza) return cache;
+    const [conti, cat] = await Promise.all([
+      q(client().from('conti').select('id,nome,attivo').order('nome')),
+      q(client().from('categorie').select('id,nome,padre_id,tipo').order('nome'))
+    ]);
+    const byId = Object.fromEntries(cat.map(c => [c.id, c]));
+    cache = {
+      conti, cat, byId,
+      contoId: Object.fromEntries(conti.map(c => [c.nome, c.id])),
+      contoNome: Object.fromEntries(conti.map(c => [c.id, c.nome])),
+      figlioId: Object.fromEntries(cat.filter(c => c.padre_id).map(c => [c.nome, c.id]))
+    };
+    return cache;
+  }
+  const isoIt = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
+
+  function riga(b, m) {
+    const f = b.byId[m.categoria_id], p = f && b.byId[f.padre_id];
+    return {
+      row: 0, id: m.id, data: isoIt(m.data), conto: b.contoNome[m.conto_id] || '', importo: Number(m.importo),
+      cat: f ? f.nome : '', desc: m.descrizione || '', iso: m.data, padre: p ? p.nome : '', extra: m.extra || ''
+    };
+  }
+
+  async function recenti(b) {
+    const out = [];
+    await Promise.all(b.conti.map(async c => {
+      const r = await q(client().from('movimenti').select('id,data,conto_id,importo,categoria_id,descrizione,extra')
+        .eq('conto_id', c.id).order('creato_il', { ascending: false }).limit(RECENT_N));
+      r.forEach(m => out.push(riga(b, m)));
+    }));
+    return out;
+  }
+
+  function payload(b, p) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(p.data || ''))) throw new Error('Data non valida: ' + p.data);
+    const importo = Math.round(Number(p.importo) * 100) / 100;
+    if (!isFinite(importo) || importo === 0) throw new Error('Importo non valido: ' + p.importo);
+    const conto_id = b.contoId[p.conto]; if (!conto_id) throw new Error('Conto non trovato: ' + p.conto);
+    const categoria_id = b.figlioId[p.categoria]; if (!categoria_id) throw new Error('Categoria non trovata: ' + p.categoria);
+    const descrizione = String(p.descrizione || '').trim().slice(0, 500);
+    if (!descrizione) throw new Error('La descrizione è obbligatoria');
+    return { data: p.data, conto_id, categoria_id, importo, descrizione, extra: String(p.extra || '').trim().slice(0, 500) || null };
+  }
+
+  /* ---------------- azioni ---------------- */
+  const azioni = {
+    ping: async () => ({}),
+
+    async init() {
+      const b = await basi(true);
+      const tutti = await q(client().from('movimenti').select('conto_id,categoria_id,importo,descrizione,creato_il')
+        .order('creato_il', { ascending: false }).limit(5000));
+      const useCat = {}, useConto = {}, sugg = {};
+      tutti.forEach((m, i) => {
+        const g = (b.byId[m.categoria_id] || {}).nome || '', c = b.contoNome[m.conto_id] || '';
+        if (g) useCat[g] = (useCat[g] || 0) + 1;
+        if (c) useConto[c] = (useConto[c] || 0) + 1;
+        const d = (m.descrizione || '').trim(); if (!d) return;
+        const k = d.toLowerCase(), o = sugg[k] || { d, n: 0, c, g, s: Number(m.importo) >= 0 ? 1 : -1, i: -i };
+        o.n++; sugg[k] = o;
+      });
+      const padri = b.cat.filter(c => !c.padre_id);
+      const categorie = padri.map(p => {
+        const figli = b.cat.filter(f => f.padre_id === p.id).map(f => f.nome)
+          .sort((x, y) => (useCat[y] || 0) - (useCat[x] || 0) || x.localeCompare(y));
+        return { padre: p.nome, figli, n: figli.reduce((t, f) => t + (useCat[f] || 0), 0) };
+      }).filter(c => c.figli.length).sort((x, y) => y.n - x.n || x.padre.localeCompare(y.padre));
+      const frequenti = categorie.flatMap(c => c.figli).filter(f => useCat[f]).sort((x, y) => useCat[y] - useCat[x]).slice(0, 8);
+      const conti = b.conti.filter(c => c.attivo).map(c => c.nome).sort((x, y) => (useConto[y] || 0) - (useConto[x] || 0));
+      const suggestions = Object.values(sugg).sort((x, y) => y.n - x.n || y.i - x.i).slice(0, 400)
+        .map(o => ({ d: o.d, c: o.c, g: o.g, s: o.s, n: o.n }));
+      const reg = await q(client().from('regole_categorie').select('chiave,categoria_id,utilizzi').order('utilizzi', { ascending: false }).limit(600));
+      const regole = reg.filter(r => b.byId[r.categoria_id]).map(r => [r.chiave, b.byId[r.categoria_id].nome, r.utilizzi]);
+      return { conti, categorie, frequenti, suggestions, regole, recent: await recenti(b) };
+    },
+
+    async add(x) {
+      const b = await basi(), riga = payload(b, x.data || {});
+      if (x.cid) riga.impronta = 'cid:' + String(x.cid).slice(0, 60);
+      const r = await client().from('movimenti').insert(riga).select('id').single();
+      if (r.error && r.error.code === '23505' && riga.impronta) { // già arrivata (coda offline)
+        const g = await q(client().from('movimenti').select('id').eq('impronta', riga.impronta).single());
+        return { id: g.id, duplicato: true, recent: await recenti(b) };
+      }
+      if (r.error) err(r.error);
+      return { id: r.data.id, recent: await recenti(b) };
+    },
+
+    async update(x) {
+      const b = await basi(), r = await q(client().from('movimenti').update(payload(b, x.data || {})).eq('id', x.id).select('id'));
+      if (!r.length) throw new Error('Operazione non trovata: forse è stata eliminata');
+      return { id: x.id, recent: await recenti(b) };
+    },
+
+    async delete(x) {
+      const b = await basi(), r = await q(client().from('movimenti').delete().eq('id', x.id).select('id'));
+      return { recent: await recenti(b), giaEliminata: !r.length, im02Rimossi: 0 };
+    },
+
+    async stats() {
+      const b = await basi(true);
+      const [m, p] = await Promise.all([
+        q(client().from('v_mensile').select('mese,padre_id,categoria_id,entrate,uscite,n').limit(100000)),
+        q(client().from('patrimonio_mensile').select('mese,voce,valore').order('mese').limit(100000))
+      ]);
+      const aggregati = m.map(r => [Number(r.mese.slice(0, 4)), Number(r.mese.slice(5, 7)),
+        (b.byId[r.padre_id] || {}).nome || '—', (b.byId[r.categoria_id] || {}).nome || '—',
+        Number(r.entrate), Number(r.uscite), Number(r.n)]);
+      const voci = [...new Set(p.map(r => r.voce))], perMese = {};
+      p.forEach(r => { (perMese[r.mese] = perMese[r.mese] || {})[r.voce] = Number(r.valore); });
+      const righe = Object.keys(perMese).sort().map(k => [k, ...voci.map(v => perMese[k][v] ?? null)]);
+      return {
+        aggregati, patrimonio: { colonne: ['Mese', ...voci], righe, colonnaData: 0 },
+        fonte: { aggregati: 'supabase', patrimonio: 'supabase' }, avvisi: [], calcolato: new Date().toISOString()
+      };
+    },
+
+    async addCategoria(x) {
+      const nome = String(x.nome || '').trim();
+      if (!nome) throw new Error('Nome mancante');
+      const b = await basi();
+      const padre_id = x.tipo === 'figlio' ? x.idPadre : null;
+      if (x.tipo === 'figlio' && !b.byId[padre_id]) throw new Error('Categoria padre non trovata');
+      const r = await q(client().from('categorie').insert({ nome, padre_id, tipo: x.tipoMov || 'uscita' }).select('id').single());
+      cache = null;
+      return { tipo: x.tipo, id: r.id, nome };
+    },
+
+    async logoutTutti() { await client().auth.signOut({ scope: 'global' }); return {}; },
+
+    async importCommit(x) {
+      const b = await basi();
+      const righe = (x.righe || []).slice(0, 1000).map(o => Object.assign(
+        payload(b, { data: o.data, importo: o.importo, conto: x.conto, categoria: o.figlio, descrizione: o.descrizione, extra: o.extra }),
+        { impronta: o.hash || null }));
+      if (!righe.length) throw new Error('Nessun movimento da importare');
+      const r = (await q(client().rpc('importa_movimenti', { righe })))[0];
+      return { importate: r.inseriti, saltate: r.doppioni, regoleNuove: 0, recent: await recenti(b) };
+    }
+  };
+
+  async function risposta(action, extra) {
+    const f = azioni[action];
+    if (!f) throw new Error('"' + action + '" non è ancora disponibile con Supabase');
+    const l = await livello();
+    if (!l || l.currentLevel !== 'aal2') { await accedi(); }
+    try {
+      return Object.assign({ ok: true }, await f(extra || {}));
+    } catch (e) {
+      if (/JWT|42501|permission denied/i.test(e.message)) { await accedi(); return Object.assign({ ok: true }, await f(extra || {})); }
+      throw e;
+    }
+  }
+
+  window.SB = { attivo, accedi, risposta, esci: () => client().auth.signOut() };
+})();

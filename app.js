@@ -200,6 +200,10 @@ async function api(action, extra) {
   const s = store.get('cfg', null);
   if (!s) throw new Error('App non collegata');
   if (s.url === 'demo' && window.DEMO) return DEMO.risposta(action, extra); // 10/12/2026: modalità prova (demo.js)
+  if (s.url === 'supabase' && window.SB) { // 11/12/2026: backend Supabase (backend-supabase.js)
+    if (!navigator.onLine) { setNet(false); throw new NetError('Nessuna connessione'); }
+    const j = await SB.risposta(action, extra); setNet(true, true); return j;
+  }
   if (!navigator.onLine) { setNet(false); throw new NetError('Nessuna connessione'); } // inutile aspettare
   // tempo massimo: oltre, la rete viene considerata assente (le operazioni finiscono nella coda offline)
   const ms = /^import/.test(action) ? 150000 : 60000;
@@ -414,6 +418,13 @@ function esciDallaProva() {
   location.reload();
 }
 $('cfgProva').onclick = entraInProva;
+/* 11/12/2026: backend Supabase al posto di Apps Script (doppio binario: si torna indietro dalle Impostazioni) */
+const conSupabase = () => { const c = store.get('cfg', null); return !!(c && c.url === 'supabase' && window.SB); };
+if ($('cfgSupabase')) $('cfgSupabase').onclick = () => {
+  ['init', 'stats', 'queue', 'tok', 'auth', 'lastSync'].forEach(store.del);
+  store.set('cfg', { url: 'supabase', key: '' });
+  location.reload();
+};
 $('provaEsci').onclick = esciDallaProva;
 $('provaBarra').classList.toggle('hidden', !inProva());
 $('cfgSave').onclick = async () => {
@@ -5271,6 +5282,7 @@ function blocca() {
 /* --- avvio --- */
 async function avviaConAccesso() {
   if (inProva()) { $('lockUser').value = 'Prova'; S.onb = false; sblocca(); return; } // modalità prova: niente password
+  if (conSupabase()) { try { await SB.accedi(); sblocca(); } catch (e) { mostraBlocco('accedi', e.message); } return; } // 11/12/2026: email, password e TOTP
   if (NELL_APP && window.archivioAperto && accLocale()) { sblocca(); return; } // la password l'ha già chiesta archivio.js
   if (accLocale()) { mostraBlocco('accedi'); return; }
   try {
