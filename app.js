@@ -1302,6 +1302,11 @@ function renderHome() {
         att.slice(0, 3).map(c => c.n + ' ' + c.t.toLowerCase()).join(' · '), () => go('carte')));
     } catch (e) { /* i controlli restano disponibili dal profilo */ }
   }
+  // 11/12/2026: movimenti letti dalle banche che aspettano conferma (un tocco apre l'anteprima)
+  if (!S.banca && !inProva() && !caricaBanca.fatto) { caricaBanca.fatto = true; caricaBanca(); }
+  const codaBanca = (S.banca && S.banca.daRivedere) || [], nBanca = codaBanca.reduce((t, x) => t + x.n, 0);
+  if (nBanca) parti.push(rigaLinkDs(String(nBanca), 'distintivo--teal', nBanca === 1 ? '1 movimento dalla banca' : nBanca + ' movimenti dalla banca',
+    'Da confermare · ' + codaBanca.map(x => x.conto).join(', '), () => { go('imp'); if (codaBanca.length === 1) caricaDaBanca(codaBanca[0].conto); }));
   // il mese appena concluso: nei primi giorni la proposta di chiuderlo, poi il riepilogo
   const daChiudere = meseDaChiudere();
   if (daChiudere !== null) parti.splice(1, 0, tesseraChiusura(daChiudere));
@@ -3116,7 +3121,18 @@ async function caricaBanca() {
   catch (e) { S.banca = Object.assign({}, S.banca || {}, { errore: e instanceof NetError ? 'Sei offline' : /sconosciuta/i.test(e.message) ? 'Aggiorna Code.gs per collegare le banche' : 'Errore: ' + e.message }); }
   if (S.view === 'imp' && !(S.imp && S.imp.rows && S.imp.rows.length)) renderImpBanca();
   if (S.view === 'profilo') renderProfilo();
+  if (S.view === 'home') renderHome();
 }
+// 11/12/2026: tornando nell'app dopo il consenso in banca lo stato si aggiorna da solo (niente "Aggiorna")
+let bancaInAttesa = false;
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !bancaInAttesa) return;
+  bancaInAttesa = false;
+  const prima = ((S.banca && S.banca.daRivedere) || []).reduce((t, x) => t + x.n, 0);
+  await caricaBanca();
+  const dopo = ((S.banca && S.banca.daRivedere) || []).reduce((t, x) => t + x.n, 0);
+  if (dopo > prima) toast((dopo - prima === 1 ? '1 movimento nuovo' : (dopo - prima) + ' movimenti nuovi') + ' da confermare in Importa');
+});
 function renderImpBanca() {
   const box = $('impBanca'); if (!box) return;
   const b = S.banca, coda = b && b.daRivedere || [];
@@ -3152,9 +3168,10 @@ async function bancaApri(nome, btn) {
   try {
     const j = await api('bancaCollega', { banca: nome });
     // la banca chiede la conferma nella sua app; al termine la pagina dice di tornare qui
+    bancaInAttesa = true;
     const w = window.open(j.url, '_blank');
     if (w) w.opener = null; else location.href = j.url;
-    toast('Conferma nella banca, poi torna qui e tocca Aggiorna');
+    toast('Conferma nella banca e torna qui: i movimenti arrivano da soli');
   } catch (e) { toast((e instanceof NetError ? 'Sei offline: ' : 'Errore: ') + e.message, true); }
   finally { if (btn) { btn.disabled = false; btn.textContent = testo; } }
 }
@@ -3209,7 +3226,7 @@ function sezioneBanche(sezione, gruppo) {
     el('div', { class: 'fila', style: 'padding:0 0 12px' },
       b.banche.length ? el('button', { type: 'button', class: 'bottone-piccolo', onclick: e => bancaLeggiOra(e.currentTarget) }, 'Leggi ora') : null,
       el('button', { type: 'button', class: 'chip chip--piccola', onclick: () => { S.banca = null; caricaBanca(); renderProfilo(); } }, 'Aggiorna'),
-      el('span', { class: 'voce__sotto' }, b.automatica ? 'Lettura automatica ogni 6 ore' : 'Lettura automatica non attiva'))])];
+      el('span', { class: 'voce__sotto' }, b.automatica ? 'Lettura automatica ogni 6 ore' : 'La lettura automatica parte al primo collegamento'))])];
 }
 function confirmTwice(btn, text) {
   if (btn.dataset.armed) { delete btn.dataset.armed; return true; }
