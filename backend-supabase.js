@@ -221,7 +221,9 @@
     ping: async () => ({}),
 
     async init() {
-      const b = await basi(true);
+      let b = await basi(true);
+      // 11/12/2026: account nuovo senza categorie: si parte da un elenco di base (modificabile da Profilo › Categorie)
+      if (!b.cat.length) { await q(client().rpc('crea_categorie_base')); b = await basi(true); }
       const tutti = await q(client().from('movimenti').select('conto_id,categoria_id,importo,descrizione,creato_il')
         .order('creato_il', { ascending: false }).limit(5000));
       const useCat = {}, useConto = {}, sugg = {};
