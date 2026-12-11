@@ -422,6 +422,7 @@
     bancaCollega: (x) => banca({ azione: 'collega', banca: x.banca }),
     bancaScollega: (x) => banca({ azione: 'scollega', banca: x.banca }),
     bancaSincronizza: () => banca({ azione: 'sincronizza' }),
+    async bancaAnnulla(x) { await q(client().rpc('annulla_automatico', { id_banca: x.id })); return banca({ azione: 'stato' }); },
     async bancaDaRivedere(x) {
       const b = await basi(), id = b.contoId[x.conto];
       const r = id ? await q(client().from('movimenti_banca').select('id,data,importo,nome,descrizione,tipologia')

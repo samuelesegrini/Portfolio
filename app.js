@@ -1324,6 +1324,9 @@ function renderHome() {
   const codaBanca = (S.banca && S.banca.daRivedere) || [], nBanca = codaBanca.reduce((t, x) => t + x.n, 0);
   if (nBanca) parti.push(rigaLinkDs(String(nBanca), 'distintivo--teal', nBanca === 1 ? '1 movimento dalla banca' : nBanca + ' movimenti dalla banca',
     'Da confermare · ' + codaBanca.map(x => x.conto).join(', '), () => { go('imp'); if (codaBanca.length === 1) caricaDaBanca(codaBanca[0].conto); }));
+  // 11/12/2026: consenso della banca in scadenza (7 giorni) o chiuso dalla banca: un tocco per rinnovare
+  ((S.banca && S.banca.banche) || []).filter(x => x.daRicollegare || (x.scade && giorniA(x.scade) <= 7)).forEach(x =>
+    parti.push(rigaLinkDs('!', 'distintivo--rosso', 'Rinnova ' + x.nome, x.daRicollegare ? 'La banca ha chiuso l\'accesso' : 'Il consenso scade tra ' + Math.max(0, giorniA(x.scade)) + ' giorni', () => bancaApri(x.nome))));
   // il mese appena concluso: nei primi giorni la proposta di chiuderlo, poi il riepilogo
   const daChiudere = meseDaChiudere();
   if (daChiudere !== null) parti.splice(1, 0, tesseraChiusura(daChiudere));
@@ -3238,6 +3241,10 @@ function sezioneBanche(sezione, gruppo) {
   return [sezione('Banche'), gruppo([
     ...b.banche.map(x => rigaProfilo('cc', x.nome, bancaSotto(x), null,
       el('div', { class: 'fila', style: 'gap:4px;flex-wrap:nowrap' }, x.scade && giorniA(x.scade) <= 15 ? rinnova(x.nome) : null, scollega(x.nome)))),
+    ...(b.automatici || []).slice(0, 10).map(a => { // 11/12/2026: archiviati da soli negli ultimi 7 giorni
+      const x = el('button', { type: 'button', class: 'tasto-testo t-muto' }, 'Annulla');
+      x.onclick = async () => { x.disabled = true; try { S.banca = await api('bancaAnnulla', { id: a.id }); store.set('banca', S.banca); toast('Annullato: torna tra quelli da confermare'); } catch (e) { toast('Errore: ' + e.message, true); } renderProfilo(); };
+      return rigaProfilo('imp', a.testo || 'Movimento', eur(a.importo) + ' · ' + a.categoria + (a.come === 'giroconto' ? ' (giroconto)' : '') + ' · archiviato da solo', null, x); }),
     daRiv ? rigaProfilo('imp', 'Da confermare', daRiv === 1 ? '1 movimento letto dalle banche' : daRiv + ' movimenti letti dalle banche', () => go('imp')) : null,
     rigaProfilo('link', 'Collega una banca', 'Consenso di sola lettura, da rinnovare ogni 90–180 giorni', () => bancaScegli()),
     el('div', { id: 'bancaNuova' }),

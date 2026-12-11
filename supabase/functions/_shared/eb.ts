@@ -135,6 +135,9 @@ export async function stato(sb: SupabaseClient, uid: string) {
   const conteggio: Record<string, number> = {};
   // deno-lint-ignore no-explicit-any
   (dr || []).forEach((r: any) => { const n = r.conti?.nome || '?'; conteggio[n] = (conteggio[n] || 0) + 1; });
+  const settimana = new Date(Date.now() - 7 * 864e5).toISOString();
+  const { data: auto } = await sb.from('movimenti_banca').select('id,data,importo,nome,descrizione,automatico,gestito_il,conti(nome),movimenti(categorie(nome))')
+    .eq('user_id', uid).not('automatico', 'is', null).gte('gestito_il', settimana).order('gestito_il', { ascending: false }).limit(30);
   const corto = (i: string) => i ? i.slice(0, 2) + '…' + i.slice(-4) : '';
   return {
     configurata: configurata(), automatica: true,
@@ -142,6 +145,9 @@ export async function stato(sb: SupabaseClient, uid: string) {
     banche: (banche || []).map((b: any) => ({ nome: b.banca, scade: b.scade_il, ultima: b.ultima, daRicollegare: b.stato === 'da_ricollegare',
       // deno-lint-ignore no-explicit-any
       conti: (b.conti || []).map((c: any) => ({ conto: c.conto || '', iban: corto(c.iban), errore: c.errore || '' })) })),
+    // deno-lint-ignore no-explicit-any
+    automatici: (auto || []).map((a: any) => ({ id: a.id, data: a.data, importo: Number(a.importo), testo: a.nome || a.descrizione || '',
+      conto: a.conti?.nome || '', categoria: a.movimenti?.categorie?.nome || '', come: a.automatico })),
     daRivedere: Object.keys(conteggio).sort().map((k) => ({ conto: k, n: conteggio[k] })),
   };
 }
