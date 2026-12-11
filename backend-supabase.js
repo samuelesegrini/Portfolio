@@ -499,8 +499,8 @@
       const reg = {};
       (x.righe || []).forEach(o => { if (o.chiave && b.figlioId[o.figlio]) reg[o.chiave] = b.figlioId[o.figlio]; });
       const prima = new Set((await q(client().from('regole_categorie').select('chiave'))).map(z => z.chiave));
-      const nuove = Object.entries(reg).map(([chiave, categoria_id]) => ({ chiave: chiave.slice(0, 200), categoria_id, ultimo_uso: oggi() }));
-      if (nuove.length) await q(client().from('regole_categorie').upsert(nuove));
+      const nuove = Object.entries(reg).map(([chiave, categoria_id]) => ({ chiave, categoria_id }));
+      if (nuove.length) await q(client().rpc('impara_regole', { regole: nuove })); // utilizzi + 1 se la categoria è la stessa
       return { importate: r.inseriti, saltate: r.doppioni, regoleNuove: nuove.filter(z => !prima.has(z.chiave)).length, recent: await recenti(b) };
     }
   };

@@ -124,7 +124,9 @@ export async function sincronizza(sb: SupabaseClient, uid: string) {
     }
     await sb.from('banche').update({ letto, conti: contiB, ultima: new Date().toISOString(), letto_il: new Date().toISOString(), ...(scaduta ? { stato: 'da_ricollegare' } : {}) }).eq('id', b.id);
   }
-  return { nuovi, esiti };
+  const auto = await automatizza(sb, uid);
+  if (auto.archiviati) await sb.from('letture_banca').insert({ user_id: uid, banca: 'automatico', letti: 0, archiviati: auto.archiviati });
+  return { nuovi, esiti, ...auto };
 }
 
 export async function stato(sb: SupabaseClient, uid: string) {
@@ -142,4 +144,73 @@ export async function stato(sb: SupabaseClient, uid: string) {
       conti: (b.conti || []).map((c: any) => ({ conto: c.conto || '', iban: corto(c.iban), errore: c.errore || '' })) })),
     daRivedere: Object.keys(conteggio).sort().map((k) => ({ conto: k, n: conteggio[k] })),
   };
+}
+
+// ---- 11/12/2026: automazione (come normTesto_/chiaveMovimento_/impronta_ di Code.gs e dell'app) ----
+export function normTesto(s: string) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/\b(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b/g, ' ')
+    .replace(/[^a-z]+/g, ' ')
+    .replace(/\b(srl|snc|sas|spa|di|del|della|e|il|la|lo|le|per|mese|www|it|com)\b/g, ' ')
+    .replace(/\b[a-z]\b/g, ' ').replace(/\s+/g, ' ').trim();
+}
+export function chiaveMovimento(r: { nome?: string; descrizione?: string; tipologia?: string }) {
+  const bonifico = /bonific|giroconto|sepa|addebito/i.test(r.tipologia || '');
+  return normTesto((bonifico ? (r.descrizione || r.nome) : (r.nome || r.descrizione)) || '').split(' ').slice(0, 4).join(' ');
+}
+export async function impronta(conto: string, data: string, importo: number, testo: string) {
+  const raw = [conto.toLowerCase(), data, Number(importo).toFixed(2), normTesto(testo)].join('|');
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)));
+  return btoa(String.fromCharCode(...h)).replace(/\+/g, '-').replace(/\//g, '_').slice(0, 22);
+}
+
+// Archivia da soli i movimenti sicuri: regola con almeno `soglia` usi uguali, oppure giroconto tra due conti tuoi.
+// Gli altri restano da_rivedere. Ogni archiviazione si può annullare dall'app (annulla_automatico).
+export async function automatizza(sb: SupabaseClient, uid: string) {
+  const [{ data: righe }, { data: conti }, { data: cat }, { data: reg }, { data: imp }] = await Promise.all([
+    sb.from('movimenti_banca').select('id,conto_id,data,importo,nome,descrizione,tipologia,rif_banca').eq('user_id', uid).eq('stato', 'da_rivedere').not('conto_id', 'is', null),
+    sb.from('conti').select('id,nome').eq('user_id', uid),
+    sb.from('categorie').select('id,nome,padre_id').eq('user_id', uid),
+    sb.from('regole_categorie').select('chiave,categoria_id,utilizzi').eq('user_id', uid),
+    sb.from('impostazioni_analisi').select('valore').eq('user_id', uid).eq('tipo', 'banca').eq('chiave', 'soglia').maybeSingle(),
+  ]);
+  const soglia = Number(imp?.valore) || 3;
+  const nomeConto = Object.fromEntries((conti || []).map((c) => [c.id, c.nome]));
+  const regole = Object.fromEntries((reg || []).map((r) => [r.chiave, r]));
+  const girIn = (cat || []).find((c) => c.padre_id && /^giroconto\s+in$/i.test(c.nome))?.id;
+  const girOut = (cat || []).find((c) => c.padre_id && /^giroconto\s+out$/i.test(c.nome))?.id;
+  const scelte: { r: NonNullable<typeof righe>[number]; categoria_id: string; come: string }[] = [];
+  const usate = new Set<string>();
+
+  // giroconti: stesso importo con segno opposto su due conti diversi entro 3 giorni
+  if (girIn && girOut) {
+    const giorno = (d: string) => Date.parse(d + 'T12:00:00Z') / 864e5;
+    for (const a of righe || []) {
+      if (usate.has(a.id) || Number(a.importo) >= 0) continue;
+      const b = (righe || []).find((x) => !usate.has(x.id) && x.id !== a.id && x.conto_id !== a.conto_id &&
+        Math.abs(Number(x.importo) + Number(a.importo)) < 0.005 && Math.abs(giorno(x.data) - giorno(a.data)) <= 3);
+      if (!b) continue;
+      usate.add(a.id); usate.add(b.id);
+      scelte.push({ r: a, categoria_id: girOut, come: 'giroconto' }, { r: b, categoria_id: girIn, come: 'giroconto' });
+    }
+  }
+  for (const r of righe || []) {
+    if (usate.has(r.id)) continue;
+    const g = regole[chiaveMovimento(r)];
+    if (g && g.utilizzi >= soglia) { usate.add(r.id); scelte.push({ r, categoria_id: g.categoria_id, come: 'regola' }); }
+  }
+
+  let archiviati = 0;
+  for (const s of scelte) {
+    const r = s.r, testo = [r.nome, r.descrizione].filter(Boolean).join(' ');
+    const { data: m, error } = await sb.from('movimenti').upsert({
+      user_id: uid, data: r.data, conto_id: r.conto_id, importo: r.importo, categoria_id: s.categoria_id,
+      descrizione: (r.nome || r.descrizione || '').slice(0, 500), extra: 'Importato dalla banca', origine: 'banca', rif_banca: r.rif_banca,
+      impronta: await impronta(nomeConto[r.conto_id!] || '', r.data, Number(r.importo), testo),
+    }, { onConflict: 'user_id,rif_banca', ignoreDuplicates: true }).select('id').maybeSingle();
+    if (error) continue; // per esempio già importato dal file: resta da rivedere
+    await sb.from('movimenti_banca').update({ stato: 'archiviato', gestito_il: new Date().toISOString(), automatico: s.come, movimento_id: m?.id ?? null }).eq('id', r.id);
+    archiviati++;
+  }
+  return { archiviati, daRivedere: (righe || []).length - archiviati };
 }

@@ -3214,8 +3214,9 @@ async function bancaLeggiOra(btn) {
     const r = await api('bancaSincronizza');
     S.banca = r.stato; store.set('banca', S.banca);
     const err = r.esiti.filter(x => x.errore);
-    toast(r.nuovi ? (r.nuovi === 1 ? '1 movimento nuovo da confermare' : r.nuovi + ' movimenti nuovi da confermare') + (err.length ? ' · ' + err.length + ' conti con errori' : '')
-      : err.length ? 'Lettura con errori: ' + err[0].conto + ' · ' + err[0].errore : 'Nessun movimento nuovo', !!err.length);
+    if (r.archiviati) r.nuovi = Math.max(0, r.nuovi - r.archiviati); // 11/12/2026: Supabase archivia da solo i movimenti sicuri
+    toast((r.archiviati ? r.archiviati + ' archiviati da soli · ' : '') + (r.nuovi ? (r.nuovi === 1 ? '1 movimento nuovo da confermare' : r.nuovi + ' movimenti nuovi da confermare') + (err.length ? ' · ' + err.length + ' conti con errori' : '')
+      : err.length ? 'Lettura con errori: ' + err[0].conto + ' · ' + err[0].errore : 'Nessun movimento nuovo'), !!err.length);
   } catch (e) { toast((e instanceof NetError ? 'Sei offline: ' : 'Errore: ') + e.message, true); }
   renderProfilo();
 }
