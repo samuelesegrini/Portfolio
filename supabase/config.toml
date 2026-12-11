@@ -16,9 +16,6 @@ major_version = 15
 [studio]
 enabled = false
 
-[inbucket]
-enabled = false
-
 [auth]
 enabled = true
 site_url = "https://clmb01.github.io/Portfolio/"
