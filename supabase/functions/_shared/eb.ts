@@ -160,9 +160,17 @@ export function normTesto(s: string) {
     .replace(/\b(srl|snc|sas|spa|di|del|della|e|il|la|lo|le|per|mese|www|it|com)\b/g, ' ')
     .replace(/\b[a-z]\b/g, ' ').replace(/\s+/g, ' ').trim();
 }
+// 11/12/2026: chiave = esercente, senza il testo fisso della banca (come backend-supabase.js)
+const FISSE = /\b(pagamento|pagam|pos|effettuato|effettuata|alle|ore|mediante|carta|xxxx|xx|presso|cless|contactless|operazione|tramite|acquisto|addebito|disposizione|sdd|ricarica|prelievo|bancomat|circuito|debit|visa|mastercard|maestro)\b/g;
+export function esercente(t: string) {
+  let n = normTesto(t);
+  const i = n.lastIndexOf(' presso ');
+  if (i >= 0) n = n.slice(i + 8);
+  return n.replace(FISSE, ' ').replace(/\s+/g, ' ').trim();
+}
 export function chiaveMovimento(r: { nome?: string; descrizione?: string; tipologia?: string }) {
   const bonifico = /bonific|giroconto|sepa|addebito/i.test(r.tipologia || '');
-  return normTesto((bonifico ? (r.descrizione || r.nome) : (r.nome || r.descrizione)) || '').split(' ').slice(0, 4).join(' ');
+  return esercente((bonifico ? (r.descrizione || r.nome) : (r.nome || r.descrizione)) || '').split(' ').slice(0, 4).join(' ');
 }
 export async function impronta(conto: string, data: string, importo: number, testo: string) {
   const raw = [conto.toLowerCase(), data, Number(importo).toFixed(2), normTesto(testo)].join('|');
