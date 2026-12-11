@@ -162,6 +162,17 @@
     return { data: p.data, conto_id, categoria_id, importo, descrizione, extra: String(p.extra || '').trim().slice(0, 500) || null };
   }
 
+  const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+  const oggi = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+  // tutte le righe (PostgREST restituisce al massimo max_rows per richiesta: si legge a pagine)
+  async function tuttiMov(col) {
+    const out = [], pag = 1000;
+    for (let da = 0; ; da += pag) {
+      const r = await q(client().from('movimenti').select(col).order('data').range(da, da + pag - 1));
+      out.push(...r); if (r.length < pag) return out;
+    }
+  }
+
   /* ---------------- azioni ---------------- */
   const azioni = {
     ping: async () => ({}),
@@ -244,6 +255,63 @@
       const r = await q(client().from('categorie').insert({ nome, padre_id, tipo: x.tipoMov || 'uscita' }).select('id').single());
       cache = null;
       return { tipo: x.tipo, id: r.id, nome };
+    },
+
+    async conti() {
+      const b = await basi(true);
+      const m = await tuttiMov('data,conto_id,origine');
+      const op = {};
+      m.forEach(r => { const o = op[r.conto_id] || (op[r.conto_id] = { n: 0, prima: r.data, ultima: r.data, imp: 0 });
+        o.n++; if (r.data < o.prima) o.prima = r.data; if (r.data > o.ultima) o.ultima = r.data; if (r.origine !== 'app') o.imp++; });
+      const det = await q(client().from('conti').select('id,nome,iban,tipo'));
+      return {
+        conti: det.map(c => { const o = op[c.id]; return {
+          id: c.id, iban: c.iban || '', nome: c.nome, descrizione: c.tipo || '', lastUpdate: o ? o.ultima : null, lastUpdateRaw: '',
+          operazioni: o ? o.n : 0, primaOperazione: o ? o.prima : null, ultimaOperazione: o ? o.ultima : null, importateTotale: o ? o.imp : 0,
+          ultimoImport: null, ultimoFile: '', ultimoImportDal: null, ultimoImportAl: null, ultimoImportMovimenti: 0 }; }),
+        oggi: oggi()
+      };
+    },
+
+    async categorie() {
+      const b = await basi(true), m = await tuttiMov('data,categoria_id,importo'), uso = {};
+      m.forEach(r => { const f = (b.byId[r.categoria_id] || {}).nome; if (!f) return;
+        const o = uso[f] || (uso[f] = { figlio: f, n: 0, entrate: 0, uscite: 0, ultima: '' });
+        const imp = Number(r.importo); o.n++; if (imp > 0) o.entrate += imp; else o.uscite -= imp; if (r.data > o.ultima) o.ultima = r.data; });
+      return {
+        padri: b.cat.filter(c => !c.padre_id).map(c => ({ id: c.id, nome: c.nome })),
+        figli: b.cat.filter(c => c.padre_id).map(c => ({ id: c.id, idPadre: c.padre_id, nome: c.nome })),
+        uso: Object.values(uso).map(o => (o.entrate = r2(o.entrate), o.uscite = r2(o.uscite), o)), fonte: 'Supabase'
+      };
+    },
+
+    async giroconti() {
+      const b = await basi(true), m = await tuttiMov('id,data,conto_id,importo,categoria_id,descrizione');
+      const righe = m.filter(r => { const f = b.byId[r.categoria_id], p = f && b.byId[f.padre_id];
+        return (p && p.nome.toLowerCase() === 'trasferimenti') || (f && /^giroconto\s+(in|out)$/i.test(f.nome)); })
+        .map(r => ({ row: 0, id: r.id, data: r.data, conto: b.contoNome[r.conto_id] || '', importo: Number(r.importo),
+          figlio: (b.byId[r.categoria_id] || {}).nome || '', desc: r.descrizione || '' }));
+      return { righe, conti: b.conti.map(c => c.nome), oggi: oggi() };
+    },
+
+    async analisi() {
+      const b = await basi(true), m = await tuttiMov('id,data,conto_id,importo,categoria_id,descrizione,extra');
+      const ops = m.map(r => { const f = b.byId[r.categoria_id], p = f && b.byId[f.padre_id];
+        return [r.data, b.contoNome[r.conto_id] || '', Number(r.importo), f ? f.nome : '', p ? p.nome : '', r.descrizione || '', r.id, r.extra || '']; });
+      const imp = { saldo_iniziale: {}, budget: {}, fissa: {}, ignora: {} };
+      (await q(client().from('impostazioni_analisi').select('tipo,chiave,valore'))).forEach(r => { if (imp[r.tipo]) imp[r.tipo][r.chiave] = Number(r.valore); });
+      return { ops, scartate: [], conti: b.conti.map(c => c.nome), impostazioni: imp, oggi: oggi() };
+    },
+
+    async anSet(x) {
+      const tipo = String(x.tipo || ''), chiave = String(x.chiave || '').trim().slice(0, 80);
+      if (!['saldo_iniziale', 'budget', 'fissa', 'ignora'].includes(tipo)) throw new Error('Tipo di impostazione non valido');
+      if (!chiave) throw new Error('Chiave mancante');
+      const vuoto = x.valore === '' || x.valore == null, valore = vuoto ? null : Number(x.valore);
+      if (!vuoto && !isFinite(valore)) throw new Error('Valore non valido');
+      if (vuoto) await q(client().from('impostazioni_analisi').delete().match({ tipo, chiave }));
+      else await q(client().from('impostazioni_analisi').upsert({ tipo, chiave, valore }));
+      return { tipo, chiave, valore };
     },
 
     async logoutTutti() { await client().auth.signOut({ scope: 'global' }); return {}; },
