@@ -1,4 +1,4 @@
-# 11/12/2026: applica le migrazioni al progetto Supabase (Francoforte). Solo a mano.
+# 11/12/2026: applica migrazioni, funzioni e segreti al progetto Supabase (Francoforte).
 # Segreti: SUPABASE_ACCESS_TOKEN (token personale), SUPABASE_DB_PASSWORD.
 name: Supabase deploy
 on:
