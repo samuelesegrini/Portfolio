@@ -11,14 +11,12 @@
   function client() {
     if (sb) return sb;
     if (!window.supabase) throw new Error('Libreria Supabase non caricata');
-    const key = SB_KEY || (JSON.parse(localStorage.getItem('cfg') || 'null') || {}).key;
-    if (!key) throw new Error('Chiave Supabase mancante');
+    const key = SB_KEY;
     sb = window.supabase.createClient(SB_URL, key, {
       auth: { persistSession: true, autoRefreshToken: true, storageKey: 'sb-finanze', storage: window.SB_STORAGE || localStorage }
     });
     return sb;
   }
-  const attivo = () => { try { return (JSON.parse(localStorage.getItem('cfg') || 'null') || {}).url === 'supabase'; } catch (e) { return false; } };
   const err = (e) => { throw new Error(e && e.message || String(e)); };
   const q = async (p) => { const r = await p; if (r.error) err(r.error); return r.data; };
 
@@ -340,5 +338,5 @@
     }
   }
 
-  window.SB = { attivo, accedi, risposta, esci: () => client().auth.signOut() };
+  window.SB = { accedi, risposta, esci: () => client().auth.signOut() };
 })();

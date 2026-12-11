@@ -44,6 +44,8 @@ const store = {
     try { localStorage.removeItem('fin_' + k); } catch (e) {}
   }
 };
+// 11/12/2026: la sessione Supabase passa da store: nell'app Tauri finisce nell'archivio cifrato (archivio.rs)
+window.SB_STORAGE = { getItem: k => store.get('sb_' + k, null), setItem: (k, v) => { store.set('sb_' + k, v); }, removeItem: k => store.del('sb_' + k) };
 const fmtEur = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
 const fmtEur0 = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const eur = n => fmtEur.format(n || 0);
