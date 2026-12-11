@@ -22,7 +22,7 @@ jobs:
       - name: File per l'app (dist/)
         run: npm run web
       - name: Dipendenze di sistema per Tauri
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libssl-dev
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft*.sources && sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libssl-dev
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
