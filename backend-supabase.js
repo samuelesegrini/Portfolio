@@ -179,9 +179,18 @@
       .replace(/\b(srl|snc|sas|spa|di|del|della|e|il|la|lo|le|per|mese|www|it|com)\b/g, ' ')
       .replace(/\b[a-z]\b/g, ' ').replace(/\s+/g, ' ').trim();
   }
+  // 11/12/2026: la chiave della regola è l'esercente, non il testo fisso della banca
+  // ("pagamento pos effettuato il ... mediante la carta ... presso ESERCENTE"), altrimenti tutti i POS finiscono insieme
+  const FISSE = /\b(pagamento|pagam|pos|effettuato|effettuata|alle|ore|mediante|carta|xxxx|xx|presso|cless|contactless|operazione|tramite|acquisto|addebito|disposizione|sdd|ricarica|prelievo|bancomat|circuito|debit|visa|mastercard|maestro)\b/g;
+  function esercente(t) {
+    let n = normTesto(t);
+    const i = n.lastIndexOf(' presso ');
+    if (i >= 0) n = n.slice(i + 8);
+    return n.replace(FISSE, ' ').replace(/\s+/g, ' ').trim();
+  }
   function chiaveMovimento(r) {
     const bonifico = /bonific|giroconto|sepa|addebito/i.test(r.tipologia || '');
-    return normTesto(bonifico ? (r.descrizione || r.nome) : (r.nome || r.descrizione)).split(' ').slice(0, 4).join(' ');
+    return esercente(bonifico ? (r.descrizione || r.nome) : (r.nome || r.descrizione)).split(' ').slice(0, 4).join(' ');
   }
   async function impronta(conto, data, importo, testo) {
     const raw = [String(conto).toLowerCase(), data, Number(importo).toFixed(2), normTesto(testo)].join('|');
@@ -319,6 +328,8 @@
     },
 
     async categorie() {
+      let b0 = await basi(true);
+      if (!b0.cat.length) await q(client().rpc('crea_categorie_base')); // anche se la pagina Categorie si apre prima della Home
       const b = await basi(true), m = await tuttiMov('data,categoria_id,importo'), uso = {};
       m.forEach(r => { const f = (b.byId[r.categoria_id] || {}).nome; if (!f) return;
         const o = uso[f] || (uso[f] = { figlio: f, n: 0, entrate: 0, uscite: 0, ultima: '' });
