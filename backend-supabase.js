@@ -171,6 +171,12 @@
     }
   }
 
+  async function banca(corpo) {
+    const r = await client().functions.invoke('banca', { body: corpo });
+    if (r.error) { let m = r.error.message; try { m = (await r.error.context.json()).error || m; } catch (e) { /* risposta non JSON */ } throw new Error(m); }
+    if (!r.data.ok) throw new Error(r.data.error || 'Errore');
+    return r.data;
+  }
   const r4 = n => Math.round((Number(n) || 0) * 10000) / 10000;
   async function transazioni() {
     const r = await q(client().from('transazioni_titoli').select('id,data,tipo,qta,prezzo,commissioni,intermedio,titoli(isin,nome,simbolo,tipologia,area,settore,mercato,valuta)').order('data'));
@@ -393,6 +399,19 @@
       return { transazioni: tr.map(t => [t.data, t.isin, /vendit/i.test(t.tipo) ? -1 : 1, r4(t.qta), r4(t.prezzo), r4(t.commissioni)]), titoli, storico, oggi: oggi() };
     },
 
+    /* ---- banche (11/12/2026): Edge Function "banca", movimenti in movimenti_banca ---- */
+    bancaStato: () => banca({ azione: 'stato' }),
+    bancaElenco: () => banca({ azione: 'elenco' }),
+    bancaCollega: (x) => banca({ azione: 'collega', banca: x.banca }),
+    bancaScollega: (x) => banca({ azione: 'scollega', banca: x.banca }),
+    bancaSincronizza: () => banca({ azione: 'sincronizza' }),
+    async bancaDaRivedere(x) {
+      const b = await basi(), id = b.contoId[x.conto];
+      const r = id ? await q(client().from('movimenti_banca').select('id,data,importo,nome,descrizione,tipologia')
+        .eq('conto_id', id).eq('stato', 'da_rivedere').order('data').limit(1000)) : [];
+      return { conto: x.conto, righe: r.map(m => ({ data: m.data, importo: Number(m.importo), nome: m.nome || '', descrizione: m.descrizione || '', tipologia: m.tipologia || '', bancaRif: m.id })) };
+    },
+
     async logoutTutti() { await client().auth.signOut({ scope: 'global' }); return {}; },
 
     async importCommit(x) {
@@ -400,8 +419,9 @@
       const righe = (x.righe || []).slice(0, 1000).map(o => Object.assign(
         payload(b, { data: o.data, importo: o.importo, conto: x.conto, categoria: o.figlio, descrizione: o.descrizione, extra: o.extra }),
         { impronta: o.hash || null }));
-      if (!righe.length) throw new Error('Nessun movimento da importare');
-      const r = (await q(client().rpc('importa_movimenti', { righe })))[0];
+      if (!righe.length && !x.banca) throw new Error('Nessun movimento da importare');
+      const r = righe.length ? (await q(client().rpc('importa_movimenti', { righe })))[0] : { inseriti: 0, doppioni: 0 };
+      if (x.banca && (x.bancaVisti || []).length) await q(client().rpc('segna_movimenti_banca', { ids: x.bancaVisti }));
       return { importate: r.inseriti, saltate: r.doppioni, regoleNuove: 0, recent: await recenti(b) };
     }
   };
