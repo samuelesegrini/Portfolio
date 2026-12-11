@@ -32,3 +32,6 @@ max_enrolled_factors = 10
 [auth.mfa.totp]
 enroll_enabled = true
 verify_enabled = true
+
+[functions.prezzi-titoli]
+verify_jwt = true

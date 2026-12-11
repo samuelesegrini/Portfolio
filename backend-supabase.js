@@ -171,6 +171,28 @@
     }
   }
 
+  const r4 = n => Math.round((Number(n) || 0) * 10000) / 10000;
+  async function transazioni() {
+    const r = await q(client().from('transazioni_titoli').select('id,data,tipo,qta,prezzo,commissioni,intermedio,titoli(isin,nome,simbolo,tipologia,area,settore,mercato,valuta)').order('data'));
+    return r.map((x, i) => { const t = x.titoli || {}; return { row: i + 2, id: x.id, isin: t.isin, nome: t.nome, simbolo: t.simbolo || '', tipologia: t.tipologia || '',
+      area: t.area || '', settore: t.settore || '', tipo: x.tipo, intermedio: x.intermedio || '', mercato: t.mercato || '', valuta: t.valuta || '',
+      data: x.data, qta: Number(x.qta), prezzo: Number(x.prezzo), valore: r2(x.qta * x.prezzo), commissioni: Number(x.commissioni) }; });
+  }
+  async function prezzi() { // { titolo_id: [[data, prezzo], ...] } in ordine di data
+    const out = {};
+    for (let da = 0; ; da += 1000) {
+      const r = await q(client().from('prezzi_titoli').select('titolo_id,data,prezzo').order('data').range(da, da + 999));
+      r.forEach(p => (out[p.titolo_id] = out[p.titolo_id] || []).push([p.data, r4(p.prezzo)]));
+      if (r.length < 1000) return out;
+    }
+  }
+  function posizioni(tr) { // prezzo medio di carico come in stockPrezzi_ di Code.gs
+    const pos = {};
+    tr.forEach(t => { const o = pos[t.isin] || (pos[t.isin] = { qta: 0, costo: 0 });
+      if (/vendit/i.test(t.tipo)) { const pm = o.qta ? o.costo / o.qta : 0; o.qta -= t.qta; o.costo -= pm * t.qta; } else { o.qta += t.qta; o.costo += t.qta * t.prezzo; } });
+    return pos;
+  }
+
   /* ---------------- azioni ---------------- */
   const azioni = {
     ping: async () => ({}),
@@ -310,6 +332,65 @@
       if (vuoto) await q(client().from('impostazioni_analisi').delete().match({ tipo, chiave }));
       else await q(client().from('impostazioni_analisi').upsert({ tipo, chiave, valore }));
       return { tipo, chiave, valore };
+    },
+
+    /* ---- investimenti (11/12/2026): ST01 -> titoli + transazioni_titoli, ST03 -> prezzi_titoli ---- */
+    async stockInit() {
+      const tr = await transazioni();
+      const base = { area: [], settore: [], tipo: ['Acquisto', 'Vendita'], intermedio: [], mercato: [], valuta: ['EUR', 'USD'] };
+      tr.forEach(t => Object.keys(base).forEach(k => { if (t[k] && !base[k].includes(t[k])) base[k].push(t[k]); }));
+      return { transazioni: tr, liste: base };
+    },
+
+    async stockAdd(x) {
+      const righe = (x.righe || []).slice(0, 50);
+      if (!righe.length) throw new Error('Nessuna transazione da inserire');
+      const testo = (v, campo, max) => { const t = String(v || '').trim(); if (!t) throw new Error('Campo obbligatorio mancante: ' + campo); return t.slice(0, max || 120); };
+      const tit = await q(client().from('titoli').select('id,isin'));
+      const idDi = Object.fromEntries(tit.map(t => [t.isin, t.id]));
+      for (const r of righe) {
+        const isin = testo(r.isin, 'ISIN', 12).toUpperCase();
+        if (!/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(isin)) throw new Error('ISIN non valido: ' + isin);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.data || ''))) throw new Error('Data non valida');
+        if (!(Number(r.qta) > 0)) throw new Error('Quantità non valida');
+        if (!(Number(r.prezzo) > 0)) throw new Error('Prezzo unitario non valido');
+        const anag = { isin, nome: testo(r.nome, 'Nome'), simbolo: testo(r.simbolo, 'Simbolo', 30), tipologia: testo(r.tipologia, 'Tipologia', 40),
+          area: r.area || null, settore: r.settore || null, mercato: r.mercato || null, valuta: r.valuta || 'EUR' };
+        if (!idDi[isin]) idDi[isin] = (await q(client().from('titoli').insert(anag).select('id').single())).id;
+        else await q(client().from('titoli').update(anag).eq('id', idDi[isin]));
+        r._riga = { titolo_id: idDi[isin], data: r.data, tipo: testo(r.tipo, 'Tipo operazione', 40), qta: Number(r.qta), prezzo: Number(r.prezzo),
+          commissioni: r.commissioni === '' || r.commissioni == null ? 0 : Number(r.commissioni), intermedio: r.intermedio || null };
+      }
+      const ins = await q(client().from('transazioni_titoli').insert(righe.map(r => r._riga)).select('id'));
+      return { inserite: ins.length, ids: ins.map(r => r.id), transazioni: await transazioni() };
+    },
+
+    async stockPrezzi() {
+      const agg = await client().functions.invoke('prezzi-titoli'); // aggiorna i prezzi di oggi (se la rete di Yahoo risponde)
+      const [tr, tit, pr] = await Promise.all([transazioni(), q(client().from('titoli').select('*')), prezzi()]);
+      const pos = posizioni(tr);
+      let ultimaSync = null;
+      const titoli = tit.map(t => {
+        const s = pr[t.id] || [], u = s[s.length - 1], pp = s[s.length - 2], p = pos[t.isin];
+        if (u && (!ultimaSync || u[0] > ultimaSync)) ultimaSync = u[0];
+        return { isin: t.isin, nome: t.nome, simbolo: t.simbolo || '', mercato: t.mercato || '', tipologia: t.tipologia || '', area: t.area || '', settore: t.settore || '',
+          prezzoLive: u ? u[1] : null, prezzoLiveRaw: u ? '' : (agg.error ? 'prezzo non disponibile' : 'nessun prezzo'),
+          syncData: u ? u[0] : null, syncPrezzo: u ? u[1] : null, syncPrecData: pp ? pp[0] : null, syncPrecPrezzo: pp ? pp[1] : null, syncNumero: s.length,
+          qta: p ? r4(p.qta) : 0, prezzoMedio: p && p.qta > 0 ? r4(p.costo / p.qta) : null };
+      });
+      return { titoli, ultimaSync, oggi: oggi() };
+    },
+
+    async rendimento() {
+      const [tr, tit, pr] = await Promise.all([transazioni(), q(client().from('titoli').select('*')), prezzi()]);
+      const titoli = {}, storico = {};
+      tit.forEach(t => {
+        const s = pr[t.id] || [];
+        titoli[t.isin] = { nome: t.nome, simbolo: t.simbolo || '', tipologia: t.tipologia || '', area: t.area || '', settore: t.settore || '', valuta: t.valuta,
+          prezzoLive: s.length ? s[s.length - 1][1] : null };
+        if (s.length) storico[t.isin] = s;
+      });
+      return { transazioni: tr.map(t => [t.data, t.isin, /vendit/i.test(t.tipo) ? -1 : 1, r4(t.qta), r4(t.prezzo), r4(t.commissioni)]), titoli, storico, oggi: oggi() };
     },
 
     async logoutTutti() { await client().auth.signOut({ scope: 'global' }); return {}; },
