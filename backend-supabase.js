@@ -311,6 +311,20 @@
       return { tipo: x.tipo, id: r.id, nome };
     },
 
+    // 11/12/2026: nuovo conto dall'app (prima solo dal Table Editor di Supabase)
+    async addConto(x) {
+      const nome = String(x.nome || '').trim().slice(0, 100);
+      if (!nome) throw new Error('Nome mancante');
+      const iban = String(x.iban || '').replace(/\s/g, '').toUpperCase();
+      if (iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban)) throw new Error('IBAN non valido');
+      const saldo = Math.round(Number(String(x.saldo || '0').replace(/\./g, '').replace(',', '.')) * 100) / 100;
+      if (!isFinite(saldo)) throw new Error('Saldo iniziale non valido');
+      const { error } = await client().from('conti').insert({ nome, iban: iban || null, tipo: String(x.descrizione || '').trim().slice(0, 100) || 'conto', saldo_iniziale: saldo });
+      if (error) throw new Error(/duplicate|unique/i.test(error.message) ? 'Hai già un conto con questo nome' : error.message);
+      cache = null;
+      return { ok: true };
+    },
+
     async conti() {
       const b = await basi(true);
       const m = await tuttiMov('data,conto_id,origine');

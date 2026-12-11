@@ -3724,6 +3724,33 @@ function giorniFa(isoD, oggi) {
   return g <= 0 ? 'oggi' : g === 1 ? 'ieri' : g + ' giorni fa';
 }
 function giornoDopo(isoD) { const d = new Date(isoD + 'T12:00'); d.setDate(d.getDate() + 1); return iso(d); }
+// 11/12/2026: con Supabase ognuno aggiunge i suoi conti (l'IBAN serve all'import e al collegamento con la banca)
+function formNuovoConto(aperto) {
+  const nome = el('input', { class: 'input', placeholder: 'Es. Hype, Fineco', autocomplete: 'off', 'aria-label': 'Nome del conto' });
+  const iban = el('input', { class: 'input', placeholder: 'IT00 X000 0000 0000 0000 0000 000', autocomplete: 'off', autocapitalize: 'characters', 'aria-label': 'IBAN' });
+  const desc = el('input', { class: 'input', placeholder: 'Es. conto corrente, carta prepagata', autocomplete: 'off', 'aria-label': 'Descrizione' });
+  const saldo = el('input', { class: 'input', inputmode: 'decimal', placeholder: '0,00', 'aria-label': 'Saldo iniziale' });
+  const btn = el('button', { class: 'btn' }, 'Aggiungi conto');
+  btn.onclick = async () => {
+    if (!nome.value.trim()) { toast('Scrivi il nome del conto', true); nome.focus(); return; }
+    btn.disabled = true;
+    try {
+      await api('addConto', { nome: nome.value, iban: iban.value, descrizione: desc.value, saldo: saldo.value });
+      toast('Conto aggiunto');
+      ['init', 'cc'].forEach(k => store.del(k)); S.cc = null;
+      loadConti(true);
+    } catch (e) { toast('Errore: ' + e.message, true); } finally { btn.disabled = false; }
+  };
+  const riga = (t, i, s) => el('label', { class: 'cc-row' }, el('div', { class: 'k' }, t), i, s ? el('div', { class: 's' }, s) : null);
+  return el('details', { class: 'cc-card', open: aperto || null },
+    el('summary', null, el('b', null, '+ Nuovo conto')),
+    el('div', { class: 'cc-rows' },
+      riga('Nome', nome),
+      riga('IBAN', iban, 'Serve per riconoscere il conto quando importi l\'estratto conto o colleghi la banca.'),
+      riga('Descrizione', desc),
+      riga('Saldo iniziale', saldo, 'Il saldo prima del primo movimento che registrerai.')),
+    btn);
+}
 function renderConti2() {
   const C = S.cc;
   if (!C) return;
@@ -3752,8 +3779,8 @@ function renderConti2() {
       el('div', { class: 'cc-rows' }, rows),
       rif ? el('div', { class: 'cc-tip' }, 'Prossimo estratto conto: scarica i movimenti dal ', el('b', null, fmtD(giornoDopo(rif))),
         c.ultimoImportAl ? ' (giorno dopo l\'ultimo movimento importato).' : ' (giorno dopo l\'ultima operazione).') : null);
-  }));
-  $('ccSrc').textContent = 'Fonte: foglio ContiCorrenti di DB_Operazioni (da DB_Dati) e registro IM02_Movimenti_Importati · aggiornato ' +
+  }).concat(conSupabase() ? [formNuovoConto(!C.conti.length)] : []));
+  $('ccSrc').textContent = (conSupabase() ? 'Fonte: Supabase · aggiornato ' : 'Fonte: foglio ContiCorrenti di DB_Operazioni (da DB_Dati) e registro IM02_Movimenti_Importati · aggiornato ') +
     new Date(C.ts).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) + '.';
 }
 
