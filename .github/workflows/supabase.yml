@@ -1,0 +1,22 @@
+# 11/12/2026: test pgTAP del database (isolamento tra utenti, blocco senza TOTP) a ogni PR.
+name: Supabase
+on:
+  pull_request:
+    paths: ['supabase/**', '.github/workflows/supabase.yml']
+  push:
+    branches: [app-tauri]
+    paths: ['supabase/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase db start
+      - run: supabase db lint --level error
+      - run: supabase test db

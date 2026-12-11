@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FHs18yyYaXQjYtqrOetzsD2wflkT2uF9yUmX4nYj/Ek='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FHs18yyYaXQjYtqrOetzsD2wflkT2uF9yUmX4nYj/Ek='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://ybpqztpevisbbuqkyjcm.supabase.co wss://ybpqztpevisbbuqkyjcm.supabase.co ipc: http://ipc.localhost https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <!-- 08/12/2026: la pagina può caricare codice solo da sé stessa e parlare solo con lo script di Google (09/12/2026: e, nell'app Tauri, con la parte in Rust: ipc:) -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" id="themeColor" content="#f2f1ec">
@@ -83,6 +83,7 @@
     <button id="cfgSave" class="btn">Collega</button>
     <button id="cfgCancel" class="btn ghost hidden">Torna all'app</button>
     <button id="cfgProva" class="btn ghost" type="button">Prova con dati di esempio</button>
+    <button id="cfgSupabase" class="btn ghost" type="button">Usa Supabase (in prova)</button>
   </div>
   <p id="cfgMsg" class="note"></p>
   <div class="setup-theme">
@@ -525,6 +526,8 @@
 
 <script src="ds/icone.js?v=2"></script>
 <script src="demo.js?v=2"></script>
+<script src="vendor/supabase.umd.min.js"></script>
+<script src="backend-supabase.js?v=5"></script>
 <script src="app.js?v=81"></script>
 </body>
 </html>

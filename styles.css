@@ -532,3 +532,10 @@ body.bloccata #app,body.bloccata #setup,body.bloccata #drawer{visibility:hidden}
 .mese-cta span{font-size:18px}
 @media (prefers-reduced-motion:no-preference){.mese>*{animation:pagina .35s ease both}.mese>*:nth-child(2){animation-delay:.04s}.mese>*:nth-child(3){animation-delay:.08s}.mese>*:nth-child(n+4){animation-delay:.12s}}
 @keyframes pagina{from{opacity:0;transform:translateY(6px)}}
+/* 11/12/2026: accesso Supabase (backend-supabase.js) */
+.sb-accesso{position:fixed;inset:0;z-index:300;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto}
+.sb-card{width:100%;max-width:360px;text-align:center;display:flex;flex-direction:column;gap:12px}
+.sb-card form{display:flex;flex-direction:column;gap:10px}
+.sb-card img{margin:0 auto;background:#fff;border-radius:12px;padding:8px}
+.sb-segreto code{word-break:break-all;user-select:all}
+.sb-msg{min-height:1.2em;color:var(--neg,#c0392b)}
