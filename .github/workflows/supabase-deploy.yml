@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [app-tauri, claude/project-thread-g9s7qt]
-    paths: ['supabase/migrations/**', 'supabase/config.toml', 'supabase/functions/**', '.github/workflows/supabase-deploy.yml']
+    paths: ['supabase/migrations/**', 'supabase/templates/**', 'supabase/config.toml', 'supabase/functions/**', '.github/workflows/supabase-deploy.yml']
 permissions:
   contents: read
 env:
@@ -34,3 +34,11 @@ jobs:
           args=()
           for k in EB_APP_ID EB_CHIAVE CRON_TOKEN; do [ -n "${!k}" ] && args+=("$k=${!k}"); done
           if [ ${#args[@]} -gt 0 ]; then supabase secrets set --remote --yes "${args[@]}"; else echo "Nessun segreto delle banche impostato."; fi
+      # 14/12/2026: email di conferma con il codice a 6 cifre (l'app lo chiede senza uscire). Solo questi campi, non tutto config.toml.
+      - name: Email di conferma
+        run: |
+          set -euo pipefail
+          jq -n --rawfile t supabase/templates/conferma.html \
+            '{mailer_subjects_confirmation: "Il tuo codice per Finanze", mailer_templates_confirmation_content: $t}' > /tmp/auth.json
+          curl -sS --fail-with-body -X PATCH "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @/tmp/auth.json > /dev/null

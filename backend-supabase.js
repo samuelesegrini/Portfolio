@@ -34,48 +34,111 @@
     return e;
   }
 
-  // Schermata d'accesso propria: risolve quando la sessione è aal2
-  function accedi() {
+  // Schermata d'accesso propria: risolve quando la sessione è aal2.
+  // 14/12/2026: nuovo primo avvio (opz.crea = parte da "Crea account", opz.email = email dall'invito):
+  // email + una password, codice a 6 cifre via email (senza uscire dall'app), poi codice TOTP con link diretto all'app.
+  const MOBILE = /android|iphone|ipad|ipod/i.test(navigator.userAgent), IOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const STORE = [
+    ['2FAS', 'https://play.google.com/store/apps/details?id=com.twofasapp', 'https://apps.apple.com/app/id1217793794'],
+    ['Google Authenticator', 'https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2', 'https://apps.apple.com/app/id388497605'],
+    ['Microsoft Authenticator', 'https://play.google.com/store/apps/details?id=com.azure.authenticator', 'https://apps.apple.com/app/id983156458']];
+  function forzaPwd(p) {
+    let f = 0; if (p.length >= 12) f++; if (p.length >= 16) f++;
+    if (/[a-z]/.test(p) && /[A-Z]/.test(p)) f++; if (/\d/.test(p) && /[^a-zA-Z0-9]/.test(p)) f++;
+    return p.length < 12 ? 0 : Math.min(3, f);
+  }
+  function accedi(opz) {
+    opz = opz || {};
     return new Promise(fine => {
       const box = h('div', { class: 'sb-accesso', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Accesso' });
       const msg = h('p', { class: 'sb-msg', role: 'alert' });
       document.body.append(box);
       const chiudi = () => { box.remove(); fine(); };
-      const schermo = (...c) => { box.replaceChildren(h('div', { class: 'sb-card' }, h('h2', null, 'Finanze'), ...c, msg)); msg.textContent = ''; };
+      const passi = n => n ? h('div', { class: 'sb-passi', 'aria-label': 'Passo ' + n + ' di 4' }, h('span', null, 'Passo ' + n + ' di 4'),
+        ...[1, 2, 3, 4].map(i => h('i', { class: i < n ? 'fatto' : i === n ? 'ora' : '' }))) : null;
+      const schermo = (n, titolo, ...c) => { box.replaceChildren(h('div', { class: 'sb-card' }, passi(n), h('h2', null, titolo), ...c, msg)); msg.textContent = ''; };
       const prova = (btn, f) => async (ev) => {
         ev.preventDefault(); btn.disabled = true; msg.textContent = '';
         try { await f(); } catch (e) { msg.textContent = e.message; } finally { btn.disabled = false; }
       };
+      const nota = (...t) => h('p', { class: 'sb-nota' }, ...t);
 
       async function avanti() {
         const l = await livello();
-        if (!l || !l.currentLevel) return passo1();
+        if (!l || !l.currentLevel) return opz.crea ? passoCrea() : passo1();
         if (l.currentLevel === 'aal2') return chiudi();
         const f = await q(client().auth.mfa.listFactors());
         const totp = (f.totp || []).find(x => x.status === 'verified');
         return totp ? passoCodice(totp.id) : passoAttiva();
       }
 
+      function campoPwd(nuova) {
+        const pwd = h('input', { type: 'password', autocomplete: nuova ? 'new-password' : 'current-password', placeholder: nuova ? 'Almeno 12 caratteri' : 'Password', required: '', minlength: '12', 'aria-label': 'Password' });
+        const occhio = h('button', { type: 'button', class: 'sb-occhio', 'aria-label': 'Mostra la password', on: { click: () => {
+          const v = pwd.type === 'password'; pwd.type = v ? 'text' : 'password'; occhio.setAttribute('aria-label', v ? 'Nascondi la password' : 'Mostra la password'); occhio.textContent = v ? 'Nascondi' : 'Mostra';
+        } } }, 'Mostra');
+        return { pwd, riga: h('div', { class: 'sb-pwd' }, pwd, occhio) };
+      }
+
       function passo1() {
-        const email = h('input', { type: 'email', autocomplete: 'username', placeholder: 'Email', required: '' });
-        const pwd = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Password', required: '', minlength: '12' });
+        const email = h('input', { type: 'email', autocomplete: 'username', placeholder: 'Email', required: '', value: opz.email || '' });
+        const { pwd, riga } = campoPwd(false);
         const entra = h('button', { class: 'btn', type: 'submit' }, 'Accedi');
-        const crea = h('button', { class: 'btn ghost', type: 'button' }, 'Crea account');
-        const form = h('form', null, email, pwd, entra, crea);
+        const crea = h('button', { class: 'btn ghost', type: 'button', on: { click: () => passoCrea(email.value) } }, 'Crea un account');
+        const form = h('form', null, email, riga, entra, crea);
         form.addEventListener('submit', prova(entra, async () => {
-          await q(client().auth.signInWithPassword({ email: email.value.trim(), password: pwd.value }));
+          const r = await client().auth.signInWithPassword({ email: email.value.trim(), password: pwd.value });
+          if (r.error && /confirm/i.test(r.error.message)) { await client().auth.resend({ type: 'signup', email: email.value.trim() }); return passoEmail(email.value.trim()); }
+          if (r.error) throw new Error(/invalid/i.test(r.error.message) ? 'Email o password non corrette' : r.error.message);
           await avanti();
         }));
-        crea.addEventListener('click', prova(crea, async () => {
+        schermo(0, 'Bentornato', nota('Accedi con email e password.'), form);
+      }
+
+      function passoCrea(pre) {
+        const email = h('input', { type: 'email', autocomplete: 'username', placeholder: 'nome@esempio.it', required: '', value: pre || opz.email || '' });
+        const { pwd, riga } = campoPwd(true);
+        const barra = h('div', { class: 'sb-forza', 'data-f': '0' }, h('i'), h('i'), h('i')), testo = h('span', { class: 'sb-nota' }, 'Almeno 12 caratteri. Il telefono può generarla e ricordarla per te.');
+        pwd.addEventListener('input', () => { const f = forzaPwd(pwd.value); barra.dataset.f = f;
+          testo.textContent = pwd.value.length < 12 ? 'Ancora ' + (12 - pwd.value.length) + ' caratteri' : ['', 'Va bene', 'Buona', 'Ottima'][f] || 'Va bene'; });
+        const via = h('button', { class: 'btn', type: 'submit' }, 'Mandami il codice');
+        const form = h('form', null, h('label', null, 'Email', email), h('label', null, 'Scegli una password', riga), barra, testo, via);
+        form.addEventListener('submit', prova(via, async () => {
           if (pwd.value.length < 12) throw new Error('La password deve avere almeno 12 caratteri');
-          await q(client().auth.signUp({ email: email.value.trim(), password: pwd.value, options: { emailRedirectTo: location.href.split('#')[0] } }));
-          msg.textContent = 'Ti abbiamo mandato un\'email: apri il link per confermare, poi accedi.';
+          const r = await client().auth.signUp({ email: email.value.trim(), password: pwd.value, options: { emailRedirectTo: location.href.split('#')[0].split('?')[0] } });
+          if (r.error) throw new Error(/registered|exists/i.test(r.error.message) ? 'Questa email ha già un account: accedi' : r.error.message);
+          if (r.data && r.data.session) return avanti(); // conferma email disattivata nel progetto
+          passoEmail(email.value.trim());
         }));
-        schermo(h('p', null, 'Accedi con email e password.'), form);
+        schermo(1, 'Iniziamo dalla tua email', nota('Ti mandiamo un codice per verificarla. I tuoi dati restano solo tuoi, in Europa.'), form,
+          h('button', { class: 'sb-link', type: 'button', on: { click: passo1 } }, 'Ho già un account'));
+        email.value ? pwd.focus() : email.focus();
+      }
+
+      function passoEmail(email) {
+        const cod = campoCodice(), ok = h('button', { class: 'btn', type: 'submit' }, 'Conferma');
+        const form = h('form', null, cod, ok);
+        const verifica = async () => { await q(client().auth.verifyOtp({ email, token: cod.value.trim(), type: 'signup' })); await avanti(); };
+        form.addEventListener('submit', prova(ok, verifica));
+        cod.addEventListener('input', () => { if (/^\d{6}$/.test(cod.value.trim())) form.requestSubmit(); });
+        const rimanda = h('button', { class: 'sb-link', type: 'button' }, 'Rimanda il codice');
+        let attesa = 0;
+        rimanda.addEventListener('click', prova(rimanda, async () => {
+          if (Date.now() < attesa) throw new Error('Aspetta ancora ' + Math.ceil((attesa - Date.now()) / 1000) + ' secondi');
+          await q(client().auth.resend({ type: 'signup', email })); attesa = Date.now() + 60e3; msg.textContent = 'Codice rimandato.';
+        }));
+        schermo(2, 'Scrivi il codice', nota('L\'abbiamo mandato a ', h('b', null, email), '. Sul telefono compare da solo sopra la tastiera. Se apri il link nella mail va bene lo stesso.'), form,
+          h('div', { class: 'sb-due' }, h('a', { class: 'btn ghost', href: 'https://mail.google.com', target: '_blank', rel: 'noopener' }, 'Apri Gmail'),
+            h('a', { class: 'btn ghost', href: 'https://outlook.live.com', target: '_blank', rel: 'noopener' }, 'Apri Outlook')),
+          nota('Non arriva? Guarda nello spam. ', rimanda, ' · ', h('button', { class: 'sb-link', type: 'button', on: { click: () => passoCrea(email) } }, 'Email sbagliata')));
+        cod.focus();
+        // se conferma col link in un'altra scheda, la sessione arriva qui
+        const t = setInterval(async () => { if (!box.isConnected) return clearInterval(t);
+          const l = await livello().catch(() => null); if (l && l.currentLevel) { clearInterval(t); avanti(); } }, 4000);
       }
 
       function campoCodice() {
-        return h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: '6', placeholder: 'Codice a 6 cifre', required: '' });
+        return h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: '6', placeholder: '123456', required: '', class: 'sb-codice', 'aria-label': 'Codice a 6 cifre' });
       }
 
       function passoCodice(fid) {
@@ -86,7 +149,8 @@
           await q(client().auth.mfa.challengeAndVerify({ factorId: fid, code: cod.value.trim() }));
           await avanti();
         }));
-        schermo(h('p', null, 'Scrivi il codice dell\'app di autenticazione.'), form);
+        cod.addEventListener('input', () => { if (/^\d{6}$/.test(cod.value.trim())) form.requestSubmit(); });
+        schermo(0, 'Codice di sicurezza', nota('Scrivi il codice dell\'app di autenticazione.'), form);
         cod.focus();
       }
 
@@ -94,18 +158,30 @@
         // fattori non verificati rimasti da un tentativo precedente: li tolgo
         const f = await q(client().auth.mfa.listFactors());
         for (const x of (f.all || []).filter(x => x.status !== 'verified')) await client().auth.mfa.unenroll({ factorId: x.id });
-        const r = await q(client().auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Finanze ' + Date.now() }));
+        const r = await q(client().auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Finanze ' + Date.now(), issuer: 'Finanze' }));
         const cod = campoCodice(), ok = h('button', { class: 'btn', type: 'submit' }, 'Attiva');
         const form = h('form', null, cod, ok);
         form.addEventListener('submit', prova(ok, async () => {
           await q(client().auth.mfa.challengeAndVerify({ factorId: r.id, code: cod.value.trim() }));
           await avanti();
         }));
-        schermo(
-          h('p', null, 'Il secondo fattore è obbligatorio. Inquadra il codice con un\'app di autenticazione (per esempio Aegis, 2FAS o Google Authenticator), poi scrivi il codice che mostra.'),
-          h('img', { src: r.totp.qr_code, alt: 'Codice QR per l\'app di autenticazione', width: '200', height: '200' }),
-          h('p', { class: 'sb-segreto' }, 'Oppure inserisci a mano: ', h('code', null, r.totp.secret)),
-          form);
+        cod.addEventListener('input', () => { if (/^\d{6}$/.test(cod.value.trim())) form.requestSubmit(); });
+        const negozi = h('div', { class: 'sb-negozi hidden' }, nota('Installane una gratuita, poi torna qui:'),
+          ...STORE.map(([n, a, i]) => h('div', { class: 'sb-negozio' }, h('b', null, n),
+            MOBILE ? h('a', { href: IOS ? i : a, target: '_blank', rel: 'noopener' }, 'Installa') :
+              h('span', null, h('a', { href: a, target: '_blank', rel: 'noopener' }, 'Android'), ' · ', h('a', { href: i, target: '_blank', rel: 'noopener' }, 'iPhone')))));
+        const chip = (t, on, f) => h('button', { type: 'button', class: 'sb-chip' + (on ? ' on' : ''), on: { click: f } }, t);
+        const scelta = h('div', { class: 'sb-chips' });
+        const imposta = ce => { scelta.replaceChildren(chip('Ho già un\'app', ce, () => imposta(true)), chip('Non ce l\'ho', !ce, () => imposta(false))); negozi.classList.toggle('hidden', ce); };
+        imposta(true);
+        const qr = h('div', { class: 'sb-qr' + (MOBILE ? ' hidden' : '') }, h('img', { src: r.totp.qr_code, alt: 'Codice QR per l\'app di autenticazione', width: '180', height: '180' }));
+        const copia = h('button', { class: 'sb-link', type: 'button', on: { click: async () => { try { await navigator.clipboard.writeText(r.totp.secret); msg.textContent = 'Chiave copiata: incollala nell\'app.'; } catch (e) { msg.textContent = r.totp.secret; } } } }, 'copia la chiave');
+        const altro = MOBILE
+          ? [h('a', { class: 'btn sb-blu', href: r.totp.uri }, 'Aggiungi all\'app di autenticazione'),
+            nota('Non si apre? ', h('button', { class: 'sb-link', type: 'button', on: { click: () => qr.classList.toggle('hidden') } }, 'mostra il QR'), ' oppure ', copia, '.')]
+          : [nota('Inquadra il QR con l\'app sul telefono, oppure ', copia, '.')];
+        schermo(3, 'Un codice in più, per i tuoi soldi', nota('Come per la banca: oltre alla password serve un codice che cambia ogni 30 secondi.'),
+          scelta, negozi, ...altro, qr, h('label', null, 'Poi scrivi qui il codice che vedi', form));
       }
 
       avanti().catch(e => { passo1(); msg.textContent = e.message; });
@@ -446,6 +522,11 @@
     /* ---- banche (11/12/2026): Edge Function "banca", movimenti in movimenti_banca ---- */
     bancaStato: () => banca({ azione: 'stato' }),
     bancaElenco: () => banca({ azione: 'elenco' }),
+    // 14/12/2026: la tua app Enable Banking
+    bancaChiaveStato: () => banca({ azione: 'chiave_stato' }),
+    bancaChiavePrepara: x => banca({ azione: 'chiave_prepara', nuova: !!(x && x.nuova) }),
+    bancaChiaveSalva: x => banca({ azione: 'chiave_salva', appId: x.appId, pem: x.pem || undefined }),
+    bancaChiaveTogli: () => banca({ azione: 'chiave_togli' }),
     bancaCollega: (x) => banca({ azione: 'collega', banca: x.banca }),
     bancaScollega: (x) => banca({ azione: 'scollega', banca: x.banca }),
     bancaSincronizza: () => banca({ azione: 'sincronizza' }),

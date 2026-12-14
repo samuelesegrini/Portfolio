@@ -465,7 +465,7 @@ $('cfgSave').onclick = async () => {
 $('btnRefresh').onclick = () => { if (S.view === 'cat') loadCategorie(true); else if (S.view === 'cc') loadConti(true, true); else if (S.view === 'gc') loadGc(true, true); else if (S.view.indexOf('an-') === 0) loadAn(true, true); else if (S.view === 'st1') loadSt1(true, true); else if (S.view === 'st2') loadSt2(true, true); else if (S.view === 'st3') loadRend(true, true); else if (S.view === 'sd') loadSalute(true, true); else if (S.view === 'cerca') loadCerca(true, true); else refreshAll(true); };
 
 function boot() {
-  if (!store.get('cfg', null)) { showSetup(false); return; }
+  if (!store.get('cfg', null)) { if (window.Onb && window.SB) Onb.benvenuto(); else showSetup(false); return; } // 14/12/2026: primo avvio guidato
   $('app').classList.remove('hidden');
   avviaConAccesso(); // schermata di accesso (08/12/2026): start() parte dopo lo sblocco
 }
@@ -3229,7 +3229,8 @@ async function bancaLeggiOra(btn) {
 function sezioneBanche(sezione, gruppo) {
   const b = S.banca;
   if (!b || b.configurata === undefined) return [sezione('Banche'), gruppo([rigaProfilo('cloud', 'Banche collegate', b && b.errore || 'Caricamento…', null, null)])];
-  if (!b.configurata) return [sezione('Banche'), gruppo([rigaProfilo('cloud', 'Banche non collegate', 'Per leggere i movimenti da Hype, Fineco o Trade Republic imposta Enable Banking in Code.gs (guida-banche.md)', null, null)])];
+  const tuaApp = conSupabase() && window.Onb ? [rigaProfilo('cloud', 'La tua app Enable Banking', 'Collega le tue banche gratis: guida passo per passo', () => Onb.guidaBanca(), null)] : []; // 14/12/2026
+  if (!b.configurata) return [sezione('Banche'), gruppo(tuaApp.length ? tuaApp : [rigaProfilo('cloud', 'Banche non collegate', 'Per leggere i movimenti da Hype, Fineco o Trade Republic imposta Enable Banking in Code.gs (guida-banche.md)', null, null)])];
   const scollega = nome => {
     const x = el('button', { type: 'button', class: 'tasto-testo t-muto' }, 'Scollega');
     x.onclick = async () => {
@@ -3250,6 +3251,7 @@ function sezioneBanche(sezione, gruppo) {
       return rigaProfilo('imp', a.testo || 'Movimento', eur(a.importo) + ' · ' + a.categoria + (a.come === 'giroconto' ? ' (giroconto)' : '') + ' · archiviato da solo', null, x); }),
     daRiv ? rigaProfilo('imp', 'Da confermare', daRiv === 1 ? '1 movimento letto dalle banche' : daRiv + ' movimenti letti dalle banche', () => go('imp')) : null,
     rigaProfilo('link', 'Collega una banca', 'Consenso di sola lettura, da rinnovare ogni 90–180 giorni', () => bancaScegli()),
+    ...tuaApp,
     el('div', { id: 'bancaNuova' }),
     el('div', { class: 'fila', style: 'padding:0 0 12px' },
       b.banche.length ? el('button', { type: 'button', class: 'bottone-piccolo', onclick: e => bancaLeggiOra(e.currentTarget) }, 'Leggi ora') : null,
@@ -5326,7 +5328,10 @@ function blocca() {
 /* --- avvio --- */
 async function avviaConAccesso() {
   if (inProva()) { $('lockUser').value = 'Prova'; S.onb = false; sblocca(); return; } // modalità prova: niente password
-  if (conSupabase()) { try { await SB.accedi(); sblocca(); } catch (e) { mostraBlocco('accedi', e.message); } return; } // 11/12/2026: email, password e TOTP
+  if (conSupabase()) { // 11/12/2026: email, password e TOTP; 14/12/2026: dal benvenuto parte da "Crea account", poi i primi passi
+    try { await SB.accedi(store.get('onbAvvio', null)); store.del('onbAvvio'); sblocca(); if (window.Onb) Onb.primiPassi(); } catch (e) { mostraBlocco('accedi', e.message); }
+    return;
+  }
   if (NELL_APP && window.archivioAperto && accLocale()) { sblocca(); return; } // la password l'ha già chiesta archivio.js
   if (accLocale()) { mostraBlocco('accedi'); return; }
   try {
