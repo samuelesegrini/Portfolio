@@ -1,4 +1,5 @@
 // 11/12/2026: Enable Banking, tradotto dalla sezione BANCHE di Code.gs. Segreti: EB_APP_ID, EB_CHIAVE (file .pem).
+// 14/12/2026: oppure la app Enable Banking dell'utente (tabella banca_credenziali).
 import { importPKCS8, SignJWT } from 'npm:jose@5';
 import { createClient, SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
@@ -17,22 +18,28 @@ function pem(): string {
   return '-----BEGIN PRIVATE KEY-----\n' + corpo.match(/.{1,64}/g)!.join('\n') + '\n-----END PRIVATE KEY-----\n';
 }
 
-let chiave: CryptoKey | null = null;
-async function jwt(): Promise<string> {
+// 14/12/2026: credenziali per utente (la sua app Enable Banking) oppure quelle globali (segreti EB_APP_ID/EB_CHIAVE)
+export type Cred = { app: string; chiave: CryptoKey };
+let globale: Cred | null = null;
+async function credGlobale(): Promise<Cred> {
   const app = Deno.env.get('EB_APP_ID');
   if (!app) throw new Error('Banche non configurate: manca il segreto EB_APP_ID');
-  chiave = chiave || await importPKCS8(pem(), 'RS256');
+  globale = globale || { app, chiave: await importPKCS8(pem(), 'RS256') as CryptoKey };
+  return globale;
+}
+async function jwt(cred?: Cred | null): Promise<string> {
+  const c = cred || await credGlobale();
   const ora = Math.floor(Date.now() / 1000);
-  return await new SignJWT({}).setProtectedHeader({ typ: 'JWT', alg: 'RS256', kid: app })
-    .setIssuer('enablebanking.com').setAudience('api.enablebanking.com').setIssuedAt(ora).setExpirationTime(ora + 3600).sign(chiave);
+  return await new SignJWT({}).setProtectedHeader({ typ: 'JWT', alg: 'RS256', kid: c.app })
+    .setIssuer('enablebanking.com').setAudience('api.enablebanking.com').setIssuedAt(ora).setExpirationTime(ora + 3600).sign(c.chiave);
 }
 
 export class EbErrore extends Error { constructor(m: string, public codice: number, public tipo?: string) { super(m); } }
 
 // deno-lint-ignore no-explicit-any
-export async function ebApi(metodo: string, percorso: string, corpo?: unknown): Promise<any> {
+export async function ebApi(metodo: string, percorso: string, corpo?: unknown, cred?: Cred | null): Promise<any> {
   const r = await fetch(EB_API + percorso, {
-    method: metodo, headers: { Authorization: 'Bearer ' + await jwt(), ...(corpo ? { 'Content-Type': 'application/json' } : {}) },
+    method: metodo, headers: { Authorization: 'Bearer ' + await jwt(cred), ...(corpo ? { 'Content-Type': 'application/json' } : {}) },
     body: corpo ? JSON.stringify(corpo) : undefined,
   });
   let j = null; try { j = await r.json(); } catch { /* non JSON */ }
@@ -40,8 +47,45 @@ export async function ebApi(metodo: string, percorso: string, corpo?: unknown): 
   return j || {};
 }
 
-export async function elenco() {
-  const j = await ebApi('GET', '/aspsps?country=IT&psu_type=personal');
+// ---- cifratura della chiave privata: AES-GCM con chiave derivata (HKDF) dalla service_role, già presente nelle Edge Functions ----
+let aes: CryptoKey | null = null;
+async function chiaveAes() {
+  if (aes) return aes;
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(Deno.env.get('EB_CIFRA') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), 'HKDF', false, ['deriveKey']);
+  aes = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode('finanze-banca'), info: new TextEncoder().encode('credenziali') },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return aes;
+}
+const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
+const deb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+export async function cifra(t: string) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await chiaveAes(), new TextEncoder().encode(t)));
+  const out = new Uint8Array(12 + c.length); out.set(iv); out.set(c, 12);
+  return b64(out);
+}
+export async function decifra(s: string) {
+  const u = deb64(s);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, await chiaveAes(), u.slice(12)));
+}
+export function normPem(raw: string) {
+  const m = String(raw || '').replace(/\\n/g, '\n').match(/-----BEGIN (RSA )?PRIVATE KEY-----([\s\S]+?)-----END (RSA )?PRIVATE KEY-----/);
+  if (!m) throw new Error('Il file non contiene una chiave privata (-----BEGIN PRIVATE KEY-----)');
+  if (m[1]) throw new Error('Chiave in formato RSA (PKCS1): usa il file .pem scaricato dal pannello Enable Banking');
+  const corpo = m[2].replace(/\s+/g, '');
+  return '-----BEGIN PRIVATE KEY-----\n' + corpo.match(/.{1,64}/g)!.join('\n') + '\n-----END PRIVATE KEY-----\n';
+}
+export const daPem = async (app: string, p: string): Promise<Cred> => ({ app, chiave: await importPKCS8(normPem(p), 'RS256') as CryptoKey });
+
+// credenziali dell'utente, se ha collegato la sua app; altrimenti null (= quelle globali)
+export async function credenziali(sb: SupabaseClient, uid: string): Promise<Cred | null> {
+  const { data } = await sb.from('banca_credenziali').select('app_id,chiave,verificata').eq('user_id', uid).maybeSingle();
+  if (!data?.app_id || !data.verificata) return null;
+  return await daPem(data.app_id, await decifra(data.chiave));
+}
+
+export async function elenco(cred?: Cred | null) {
+  const j = await ebApi('GET', '/aspsps?country=IT&psu_type=personal', undefined, cred);
   // deno-lint-ignore no-explicit-any
   return (j.aspsps || []).map((a: any) => ({ nome: String(a.name), beta: !!a.beta, giorni: a.maximum_consent_validity ? Math.floor(a.maximum_consent_validity / 86400) : null }))
     .sort((a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome));
@@ -74,6 +118,7 @@ export async function riga(t: any) {
 
 // Legge i movimenti nuovi delle banche di un utente e li salva come da_rivedere (doppioni scartati dal vincolo unique).
 export async function sincronizza(sb: SupabaseClient, uid: string) {
+  const cred = await credenziali(sb, uid);
   const oggi = new Date().toISOString().slice(0, 10);
   const { data: banche } = await sb.from('banche').select('*').eq('user_id', uid);
   const { data: conti } = await sb.from('conti').select('id,nome,iban').eq('user_id', uid);
@@ -96,7 +141,7 @@ export async function sincronizza(sb: SupabaseClient, uid: string) {
         const righe = [];
         let k: string | null = null, giri = 0;
         do {
-          const j = await ebApi('GET', '/accounts/' + encodeURIComponent(c.uid) + '/transactions?date_from=' + da + (k ? '&continuation_key=' + encodeURIComponent(k) : ''));
+          const j = await ebApi('GET', '/accounts/' + encodeURIComponent(c.uid) + '/transactions?date_from=' + da + (k ? '&continuation_key=' + encodeURIComponent(k) : ''), undefined, cred);
           for (const t of j.transactions || []) {
             const r = await riga(t);
             if (r) righe.push({ user_id: uid, rif_banca: c.iban + '|' + r.rif, banca_id: b.id, conto_id: conto.id, iban: c.iban, data: r.data, importo: r.importo, nome: r.nome, descrizione: r.descrizione, tipologia: r.tipologia });
@@ -140,7 +185,7 @@ export async function stato(sb: SupabaseClient, uid: string) {
     .eq('user_id', uid).not('automatico', 'is', null).gte('gestito_il', settimana).order('gestito_il', { ascending: false }).limit(30);
   const corto = (i: string) => i ? i.slice(0, 2) + '…' + i.slice(-4) : '';
   return {
-    configurata: configurata(), automatica: true,
+    configurata: configurata() || !!(await credenziali(sb, uid).catch(() => null)), automatica: true,
     // deno-lint-ignore no-explicit-any
     banche: (banche || []).map((b: any) => ({ nome: b.banca, scade: b.scade_il, ultima: b.ultima, daRicollegare: b.stato === 'da_ricollegare',
       // deno-lint-ignore no-explicit-any

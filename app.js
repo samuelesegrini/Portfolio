@@ -48,7 +48,10 @@ const store = {
 // 11/12/2026: ritorno dalla banca (Edge Function banca-ritorno): ?banca=ok|errore&dettaglio=...
 (() => { const p = new URLSearchParams(location.search), e = p.get('banca'); if (!e) return;
   const d = p.get('dettaglio') || ''; history.replaceState(null, '', location.pathname);
-  setTimeout(() => typeof toast === 'function' && toast(e === 'ok' ? 'Banca collegata' + (Number(d) ? ': ' + d + ' movimenti da confermare in Importa' : '') : 'Collegamento non riuscito: ' + d, e !== 'ok'), 1500); })();
+  // 14/12/2026: "conti:N;M" = N conti creati dalla banca, M movimenti nuovi
+  const c = Number((/^conti:(\d+);/.exec(d) || [])[1] || 0), m = Number(d.replace(/^conti:\d+;/, '')) || 0;
+  if (e === 'ok' && c) ['init', 'cc'].forEach(k => store.del(k));
+  setTimeout(() => typeof toast === 'function' && toast(e === 'ok' ? 'Banca collegata' + (c ? ': ' + c + (c === 1 ? ' conto aggiunto' : ' conti aggiunti') : '') + (m ? (c ? ', ' : ': ') + m + ' movimenti da confermare in Importa' : '') : 'Collegamento non riuscito: ' + d, e !== 'ok'), 1500); })();
 window.SB_STORAGE = { getItem: k => store.get('sb_' + k, null), setItem: (k, v) => { store.set('sb_' + k, v); }, removeItem: k => store.del('sb_' + k) };
 const fmtEur = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
 const fmtEur0 = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
