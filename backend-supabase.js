@@ -127,7 +127,8 @@
           if (Date.now() < attesa) throw new Error('Aspetta ancora ' + Math.ceil((attesa - Date.now()) / 1000) + ' secondi');
           await q(client().auth.resend({ type: 'signup', email })); attesa = Date.now() + 60e3; msg.textContent = 'Codice rimandato.';
         }));
-        schermo(2, 'Scrivi il codice', nota('L\'abbiamo mandato a ', h('b', null, email), '. Sul telefono compare da solo sopra la tastiera. Se apri il link nella mail va bene lo stesso.'), form,
+        // 14/12/2026: col piano Free (senza SMTP proprio) la mail ha solo il link; con SMTP proprio anche il codice ({{ .Token }})
+        schermo(2, 'Conferma la tua email', nota('L\'abbiamo mandata a ', h('b', null, email), '. Apri il link nella mail: questa pagina va avanti da sola. Se la mail contiene un codice a 6 cifre, scrivilo qui.'), form,
           h('div', { class: 'sb-due' }, h('a', { class: 'btn ghost', href: 'https://mail.google.com', target: '_blank', rel: 'noopener' }, 'Apri Gmail'),
             h('a', { class: 'btn ghost', href: 'https://outlook.live.com', target: '_blank', rel: 'noopener' }, 'Apri Outlook')),
           nota('Non arriva? Guarda nello spam. ', rimanda, ' · ', h('button', { class: 'sb-link', type: 'button', on: { click: () => passoCrea(email) } }, 'Email sbagliata')));
