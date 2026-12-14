@@ -48,7 +48,10 @@ const store = {
 // 11/12/2026: ritorno dalla banca (Edge Function banca-ritorno): ?banca=ok|errore&dettaglio=...
 (() => { const p = new URLSearchParams(location.search), e = p.get('banca'); if (!e) return;
   const d = p.get('dettaglio') || ''; history.replaceState(null, '', location.pathname);
-  setTimeout(() => typeof toast === 'function' && toast(e === 'ok' ? 'Banca collegata' + (Number(d) ? ': ' + d + ' movimenti da confermare in Importa' : '') : 'Collegamento non riuscito: ' + d, e !== 'ok'), 1500); })();
+  // 14/12/2026: "conti:N;M" = N conti creati dalla banca, M movimenti nuovi
+  const c = Number((/^conti:(\d+);/.exec(d) || [])[1] || 0), m = Number(d.replace(/^conti:\d+;/, '')) || 0;
+  if (e === 'ok' && c) ['init', 'cc'].forEach(k => store.del(k));
+  setTimeout(() => typeof toast === 'function' && toast(e === 'ok' ? 'Banca collegata' + (c ? ': ' + c + (c === 1 ? ' conto aggiunto' : ' conti aggiunti') : '') + (m ? (c ? ', ' : ': ') + m + ' movimenti da confermare in Importa' : '') : 'Collegamento non riuscito: ' + d, e !== 'ok'), 1500); })();
 window.SB_STORAGE = { getItem: k => store.get('sb_' + k, null), setItem: (k, v) => { store.set('sb_' + k, v); }, removeItem: k => store.del('sb_' + k) };
 const fmtEur = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
 const fmtEur0 = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
@@ -462,7 +465,7 @@ $('cfgSave').onclick = async () => {
 $('btnRefresh').onclick = () => { if (S.view === 'cat') loadCategorie(true); else if (S.view === 'cc') loadConti(true, true); else if (S.view === 'gc') loadGc(true, true); else if (S.view.indexOf('an-') === 0) loadAn(true, true); else if (S.view === 'st1') loadSt1(true, true); else if (S.view === 'st2') loadSt2(true, true); else if (S.view === 'st3') loadRend(true, true); else if (S.view === 'sd') loadSalute(true, true); else if (S.view === 'cerca') loadCerca(true, true); else refreshAll(true); };
 
 function boot() {
-  if (!store.get('cfg', null)) { showSetup(false); return; }
+  if (!store.get('cfg', null)) { if (window.Onb && window.SB) Onb.benvenuto(); else showSetup(false); return; } // 14/12/2026: primo avvio guidato
   $('app').classList.remove('hidden');
   avviaConAccesso(); // schermata di accesso (08/12/2026): start() parte dopo lo sblocco
 }
@@ -3226,7 +3229,8 @@ async function bancaLeggiOra(btn) {
 function sezioneBanche(sezione, gruppo) {
   const b = S.banca;
   if (!b || b.configurata === undefined) return [sezione('Banche'), gruppo([rigaProfilo('cloud', 'Banche collegate', b && b.errore || 'Caricamento…', null, null)])];
-  if (!b.configurata) return [sezione('Banche'), gruppo([rigaProfilo('cloud', 'Banche non collegate', 'Per leggere i movimenti da Hype, Fineco o Trade Republic imposta Enable Banking in Code.gs (guida-banche.md)', null, null)])];
+  const tuaApp = conSupabase() && window.Onb ? [rigaProfilo('cloud', 'La tua app Enable Banking', 'Collega le tue banche gratis: guida passo per passo', () => Onb.guidaBanca(), null)] : []; // 14/12/2026
+  if (!b.configurata) return [sezione('Banche'), gruppo(tuaApp.length ? tuaApp : [rigaProfilo('cloud', 'Banche non collegate', 'Per leggere i movimenti da Hype, Fineco o Trade Republic imposta Enable Banking in Code.gs (guida-banche.md)', null, null)])];
   const scollega = nome => {
     const x = el('button', { type: 'button', class: 'tasto-testo t-muto' }, 'Scollega');
     x.onclick = async () => {
@@ -3247,6 +3251,7 @@ function sezioneBanche(sezione, gruppo) {
       return rigaProfilo('imp', a.testo || 'Movimento', eur(a.importo) + ' · ' + a.categoria + (a.come === 'giroconto' ? ' (giroconto)' : '') + ' · archiviato da solo', null, x); }),
     daRiv ? rigaProfilo('imp', 'Da confermare', daRiv === 1 ? '1 movimento letto dalle banche' : daRiv + ' movimenti letti dalle banche', () => go('imp')) : null,
     rigaProfilo('link', 'Collega una banca', 'Consenso di sola lettura, da rinnovare ogni 90–180 giorni', () => bancaScegli()),
+    ...tuaApp,
     el('div', { id: 'bancaNuova' }),
     el('div', { class: 'fila', style: 'padding:0 0 12px' },
       b.banche.length ? el('button', { type: 'button', class: 'bottone-piccolo', onclick: e => bancaLeggiOra(e.currentTarget) }, 'Leggi ora') : null,
@@ -3724,6 +3729,33 @@ function giorniFa(isoD, oggi) {
   return g <= 0 ? 'oggi' : g === 1 ? 'ieri' : g + ' giorni fa';
 }
 function giornoDopo(isoD) { const d = new Date(isoD + 'T12:00'); d.setDate(d.getDate() + 1); return iso(d); }
+// 11/12/2026: con Supabase ognuno aggiunge i suoi conti (l'IBAN serve all'import e al collegamento con la banca)
+function formNuovoConto(aperto) {
+  const nome = el('input', { class: 'input', placeholder: 'Es. Hype, Fineco', autocomplete: 'off', 'aria-label': 'Nome del conto' });
+  const iban = el('input', { class: 'input', placeholder: 'IT00 X000 0000 0000 0000 0000 000', autocomplete: 'off', autocapitalize: 'characters', 'aria-label': 'IBAN' });
+  const desc = el('input', { class: 'input', placeholder: 'Es. conto corrente, carta prepagata', autocomplete: 'off', 'aria-label': 'Descrizione' });
+  const saldo = el('input', { class: 'input', inputmode: 'decimal', placeholder: '0,00', 'aria-label': 'Saldo iniziale' });
+  const btn = el('button', { class: 'btn' }, 'Aggiungi conto');
+  btn.onclick = async () => {
+    if (!nome.value.trim()) { toast('Scrivi il nome del conto', true); nome.focus(); return; }
+    btn.disabled = true;
+    try {
+      await api('addConto', { nome: nome.value, iban: iban.value, descrizione: desc.value, saldo: saldo.value });
+      toast('Conto aggiunto');
+      ['init', 'cc'].forEach(k => store.del(k)); S.cc = null;
+      loadConti(true);
+    } catch (e) { toast('Errore: ' + e.message, true); } finally { btn.disabled = false; }
+  };
+  const riga = (t, i, s) => el('label', { class: 'cc-row' }, el('div', { class: 'k' }, t), i, s ? el('div', { class: 's' }, s) : null);
+  return el('details', { class: 'cc-card', open: aperto || null },
+    el('summary', null, el('b', null, '+ Nuovo conto')),
+    el('div', { class: 'cc-rows' },
+      riga('Nome', nome),
+      riga('IBAN', iban, 'Serve per riconoscere il conto quando importi l\'estratto conto o colleghi la banca.'),
+      riga('Descrizione', desc),
+      riga('Saldo iniziale', saldo, 'Il saldo prima del primo movimento che registrerai.')),
+    btn);
+}
 function renderConti2() {
   const C = S.cc;
   if (!C) return;
@@ -3752,8 +3784,8 @@ function renderConti2() {
       el('div', { class: 'cc-rows' }, rows),
       rif ? el('div', { class: 'cc-tip' }, 'Prossimo estratto conto: scarica i movimenti dal ', el('b', null, fmtD(giornoDopo(rif))),
         c.ultimoImportAl ? ' (giorno dopo l\'ultimo movimento importato).' : ' (giorno dopo l\'ultima operazione).') : null);
-  }));
-  $('ccSrc').textContent = 'Fonte: foglio ContiCorrenti di DB_Operazioni (da DB_Dati) e registro IM02_Movimenti_Importati · aggiornato ' +
+  }).concat(conSupabase() ? [formNuovoConto(!C.conti.length)] : []));
+  $('ccSrc').textContent = (conSupabase() ? 'Fonte: Supabase · aggiornato ' : 'Fonte: foglio ContiCorrenti di DB_Operazioni (da DB_Dati) e registro IM02_Movimenti_Importati · aggiornato ') +
     new Date(C.ts).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) + '.';
 }
 
@@ -5296,7 +5328,10 @@ function blocca() {
 /* --- avvio --- */
 async function avviaConAccesso() {
   if (inProva()) { $('lockUser').value = 'Prova'; S.onb = false; sblocca(); return; } // modalità prova: niente password
-  if (conSupabase()) { try { await SB.accedi(); sblocca(); } catch (e) { mostraBlocco('accedi', e.message); } return; } // 11/12/2026: email, password e TOTP
+  if (conSupabase()) { // 11/12/2026: email, password e TOTP; 14/12/2026: dal benvenuto parte da "Crea account", poi i primi passi
+    try { await SB.accedi(store.get('onbAvvio', null)); store.del('onbAvvio'); sblocca(); if (window.Onb) Onb.primiPassi(); } catch (e) { mostraBlocco('accedi', e.message); }
+    return;
+  }
   if (NELL_APP && window.archivioAperto && accLocale()) { sblocca(); return; } // la password l'ha già chiesta archivio.js
   if (accLocale()) { mostraBlocco('accedi'); return; }
   try {
