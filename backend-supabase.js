@@ -88,7 +88,7 @@
         const form = h('form', null, email, riga, entra, crea);
         form.addEventListener('submit', prova(entra, async () => {
           const r = await client().auth.signInWithPassword({ email: email.value.trim(), password: pwd.value });
-          if (r.error && /confirm/i.test(r.error.message)) { await client().auth.resend({ type: 'signup', email: email.value.trim() }); return passoEmail(email.value.trim()); }
+          if (r.error && /confirm/i.test(r.error.message)) { await client().auth.resend({ type: 'signup', email: email.value.trim() }); return passoEmail(email.value.trim(), pwd.value); }
           if (r.error) throw new Error(/invalid/i.test(r.error.message) ? 'Email o password non corrette' : r.error.message);
           await avanti();
         }));
@@ -101,38 +101,43 @@
         const barra = h('div', { class: 'sb-forza', 'data-f': '0' }, h('i'), h('i'), h('i')), testo = h('span', { class: 'sb-nota' }, 'Almeno 12 caratteri. Il telefono può generarla e ricordarla per te.');
         pwd.addEventListener('input', () => { const f = forzaPwd(pwd.value); barra.dataset.f = f;
           testo.textContent = pwd.value.length < 12 ? 'Ancora ' + (12 - pwd.value.length) + ' caratteri' : ['', 'Va bene', 'Buona', 'Ottima'][f] || 'Va bene'; });
-        const via = h('button', { class: 'btn', type: 'submit' }, 'Mandami il codice');
+        const via = h('button', { class: 'btn', type: 'submit' }, 'Crea l\'account');
         const form = h('form', null, h('label', null, 'Email', email), h('label', null, 'Scegli una password', riga), barra, testo, via);
         form.addEventListener('submit', prova(via, async () => {
           if (pwd.value.length < 12) throw new Error('La password deve avere almeno 12 caratteri');
           const r = await client().auth.signUp({ email: email.value.trim(), password: pwd.value, options: { emailRedirectTo: location.href.split('#')[0].split('?')[0] } });
           if (r.error) throw new Error(/registered|exists/i.test(r.error.message) ? 'Questa email ha già un account: accedi' : r.error.message);
           if (r.data && r.data.session) return avanti(); // conferma email disattivata nel progetto
-          passoEmail(email.value.trim());
+          passoEmail(email.value.trim(), pwd.value);
         }));
-        schermo(1, 'Iniziamo dalla tua email', nota('Ti mandiamo un codice per verificarla. I tuoi dati restano solo tuoi, in Europa.'), form,
+        schermo(1, 'Iniziamo dalla tua email', nota('Ti mandiamo una mail per confermarla. I tuoi dati restano solo tuoi, in Europa.'), form,
           h('button', { class: 'sb-link', type: 'button', on: { click: passo1 } }, 'Ho già un account'));
         email.value ? pwd.focus() : email.focus();
       }
 
-      function passoEmail(email) {
-        const cod = campoCodice(), ok = h('button', { class: 'btn', type: 'submit' }, 'Conferma');
-        const form = h('form', null, cod, ok);
-        const verifica = async () => { await q(client().auth.verifyOtp({ email, token: cod.value.trim(), type: 'signup' })); await avanti(); };
-        form.addEventListener('submit', prova(ok, verifica));
-        cod.addEventListener('input', () => { if (/^\d{6}$/.test(cod.value.trim())) form.requestSubmit(); });
-        const rimanda = h('button', { class: 'sb-link', type: 'button' }, 'Rimanda il codice');
+      // 14/12/2026: la mail di conferma ha solo il link (piano Free senza SMTP proprio: niente codice).
+      // Questa pagina controlla da sola; "Ho confermato" rientra con la password appena scelta.
+      function passoEmail(email, pwd) {
+        const entra = h('button', { class: 'btn', type: 'button' }, 'Ho confermato, continua');
+        entra.addEventListener('click', prova(entra, async () => {
+          const l = await livello().catch(() => null);
+          if (l && l.currentLevel) return avanti();
+          if (!pwd) return passo1();
+          const r = await client().auth.signInWithPassword({ email, password: pwd });
+          if (r.error) throw new Error(/confirm/i.test(r.error.message) ? 'L\'email non risulta ancora confermata: apri il link nella mail' : r.error.message);
+          await avanti();
+        }));
+        const rimanda = h('button', { class: 'sb-link', type: 'button' }, 'Rimanda la mail');
         let attesa = 0;
         rimanda.addEventListener('click', prova(rimanda, async () => {
           if (Date.now() < attesa) throw new Error('Aspetta ancora ' + Math.ceil((attesa - Date.now()) / 1000) + ' secondi');
-          await q(client().auth.resend({ type: 'signup', email })); attesa = Date.now() + 60e3; msg.textContent = 'Codice rimandato.';
+          await q(client().auth.resend({ type: 'signup', email })); attesa = Date.now() + 60e3; msg.textContent = 'Mail rimandata.';
         }));
-        // 14/12/2026: col piano Free (senza SMTP proprio) la mail ha solo il link; con SMTP proprio anche il codice ({{ .Token }})
-        schermo(2, 'Conferma la tua email', nota('L\'abbiamo mandata a ', h('b', null, email), '. Apri il link nella mail: questa pagina va avanti da sola. Se la mail contiene un codice a 6 cifre, scrivilo qui.'), form,
+        schermo(2, 'Controlla la posta', nota('Ti abbiamo scritto a ', h('b', null, email), '. Apri il link "Confirm your mail": si apre Finanze e prosegui da lì, oppure torna qui e tocca il pulsante.'),
           h('div', { class: 'sb-due' }, h('a', { class: 'btn ghost', href: 'https://mail.google.com', target: '_blank', rel: 'noopener' }, 'Apri Gmail'),
             h('a', { class: 'btn ghost', href: 'https://outlook.live.com', target: '_blank', rel: 'noopener' }, 'Apri Outlook')),
-          nota('Non arriva? Guarda nello spam. ', rimanda, ' · ', h('button', { class: 'sb-link', type: 'button', on: { click: () => passoCrea(email) } }, 'Email sbagliata')));
-        cod.focus();
+          entra,
+          nota('Non arriva? Guarda nello spam (mittente Supabase). ', rimanda, ' · ', h('button', { class: 'sb-link', type: 'button', on: { click: () => passoCrea(email) } }, 'Email sbagliata')));
         // se conferma col link in un'altra scheda, la sessione arriva qui
         const t = setInterval(async () => { if (!box.isConnected) return clearInterval(t);
           const l = await livello().catch(() => null); if (l && l.currentLevel) { clearInterval(t); avanti(); } }, 4000);
