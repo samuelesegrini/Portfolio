@@ -580,3 +580,27 @@ body:has(#setup:not(.hidden)) .prova-barra,body:has(#lock:not(.hidden)) .prova-b
   :is(.chip,.segmenti button,.seg button,.scheda,.tasto-testo,.collegamento,.link,.bottone-piccolo,.riga-budget,.pat-debiti,.prova-barra button,.schede button){position:relative}
   :is(.chip,.segmenti button,.seg button,.scheda,.tasto-testo,.collegamento,.link,.bottone-piccolo,.riga-budget,.pat-debiti,.prova-barra button,.schede button)::after{content:"";position:absolute;inset:min(0px,calc((100% - 44px) / 2)) min(0px,calc((100% - 44px) / 2))}
 }
+
+/* 16/12/2026: testo che va a capo meglio (Modern Web Guidance, improve-text-layout-and-legibility).
+   Titoli e sottotitoli brevi: righe bilanciate. Testi lunghi: niente parola sola sull'ultima riga.
+   Dove il browser non lo supporta va a capo come prima. */
+:is(h1,h2,h3,.tessera__titolo,.passo__titolo,.foglio-testa__titolo,.strumento__titolo,.strumento__sotto,.preferiti__titolo,.voce__sotto){text-wrap:balance}
+:is(p,li,.note,.campo-msg){text-wrap:pretty}
+
+/* 16/12/2026: "Mostra tabella" e gli altri <details> si aprono e chiudono scorrendo invece di saltare
+   (animate-to-intrinsic-sizes). Solo dove il browser sa animare fino ad "auto"; altrove resta lo scatto. */
+@supports (interpolate-size:allow-keywords) and selector(::details-content){
+  details{interpolate-size:allow-keywords}
+  details::details-content{block-size:0;overflow:clip;transition:block-size var(--dur-media) var(--curva),content-visibility var(--dur-media) allow-discrete}
+  details[open]::details-content{block-size:auto}
+}
+@media (prefers-reduced-motion:reduce){details::details-content{transition:none}}
+
+/* 16/12/2026: anche la chiusura dei preferiti sfuma, non sparisce di colpo (animate-to-from-top-layer).
+   L'entrata resta quella di moto.css; qui solo l'uscita, che display/overlay tengono visibile fino alla fine. */
+.preferiti{opacity:1;transition:opacity var(--dur-breve) var(--curva),display var(--dur-breve) allow-discrete,overlay var(--dur-breve) allow-discrete}
+.preferiti:not([open]){opacity:0}
+
+/* 16/12/2026: le file che scorrono di lato (chip, schede, tabelle larghe) a fine corsa non passano il gesto
+   alla pagina: niente "indietro" del browser o rimbalzo di tutta la vista per sbaglio. */
+:is(.fila--scorre,.chips.scroll,.tbl-wrap){overscroll-behavior-x:contain}
