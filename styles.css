@@ -92,7 +92,7 @@ button,input,select{font-family:inherit}
 .seg.big button.on.in{background:var(--s1);color:#fff}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:2px 14px}
-.chips.scroll::-webkit-scrollbar{display:none}
+@media (hover:none){.chips.scroll::-webkit-scrollbar{display:none}} /* 16/12/2026: col mouse la barra resta, sennò non si scorre */
 .chip{border:1px solid var(--line);background:var(--chip);color:var(--text);padding:8px 13px;border-radius:999px;font-size:14px;white-space:nowrap;cursor:pointer}
 .chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .chip.sm{padding:6px 11px;font-size:13px}

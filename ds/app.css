@@ -565,3 +565,10 @@ body:has(#setup:not(.hidden)) .prova-barra,body:has(#lock:not(.hidden)) .prova-b
 .palette-nome{font-size:13px;font-weight:800}
 .lock-icona--app{background:none;box-shadow:none}
 .lock-icona--app img{display:block;width:96px;height:96px}
+
+/* 16/12/2026 (Modern Web Guidance) */
+/* i giorni più in basso nella lista dei movimenti si disegnano solo quando arrivano vicino allo schermo;
+   contain-intrinsic-size tiene il loro posto (circa 60px a riga), così la barra di scorrimento non salta */
+.mov-lista--dopo{content-visibility:auto;contain-intrinsic-size:auto calc(var(--righe,4) * 60px)}
+/* righe che scorrono di lato (filtri, chip): col mouse serve la barra, sennò non c'è modo di scorrerle */
+@media (hover:hover) and (pointer:fine){.fila--scorre,.chips.scroll{scrollbar-width:auto;scrollbar-color:var(--muto) transparent}}

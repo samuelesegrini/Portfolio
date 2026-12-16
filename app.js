@@ -1547,9 +1547,10 @@ function renderMovimenti() {
   if (!lista.length) parti.push(el('div', { class: 'tessera home-vuota' }, filtri ? 'Nessun movimento trovato: prova a togliere qualche filtro.' : 'Nessun movimento'));
   const giorni = [];
   lista.slice(0, F.n).forEach(r => { const d = isoDa(r), g = giorni[giorni.length - 1]; if (g && g.d === d) g.v.push(r); else giorni.push({ d, v: [r] }); });
-  giorni.forEach(g => {
+  giorni.forEach((g, i) => {
     parti.push(el('div', { class: 'gruppo' }, el('span', null, giornoLeggibile(g.d)), el('span', null, conSegno(somma(g.v)))));
-    parti.push(el('div', { class: 'tessera tessera--stretta mov-lista' }, g.v.map(rigaMovimento)));
+    // 16/12/2026: dal quarto giorno in giù (fuori dal primo schermo) il browser disegna le righe solo quando ci si avvicina
+    parti.push(el('div', { class: 'tessera tessera--stretta mov-lista' + (i >= 3 ? ' mov-lista--dopo' : ''), style: i >= 3 ? '--righe:' + g.v.length : null }, g.v.map(rigaMovimento)));
   });
   if (lista.length > F.n) parti.push(el('button', { type: 'button', class: 'bottone bottone--fantasma', onclick: () => { F.n += 100; renderMovimenti(); } }, 'Mostra altri ' + Math.min(100, lista.length - F.n)));
   if (lista.length) parti.push(el('div', { class: 'mov-nota' }, 'Tocca un movimento per aprirlo · scorri a sinistra per eliminarlo (puoi annullare)'));
@@ -1768,7 +1769,7 @@ function rapSuggerimenti() {
 function renderRapido2() {
   const R = S.rap, box = $('rapido');
   const pill = (R.giorno === 0 ? 'oggi' : 'ieri') + ' · ' + R.conto;
-  const inp = el('input', { id: 'rapDesc', class: 'input', value: R.desc, autocomplete: 'off', placeholder: R.sign < 0 ? 'Es. Caffè e brioche' : 'Es. Rimborso cena', 'aria-label': 'Descrizione' });
+  const inp = el('input', { id: 'rapDesc', class: 'input', value: R.desc, autocomplete: 'off', enterkeyhint: 'done', placeholder: R.sign < 0 ? 'Es. Caffè e brioche' : 'Es. Rimborso cena', 'aria-label': 'Descrizione' });
   inp.oninput = () => {
     R.desc = inp.value;
     if (R.catAuto) { R.cat = null; R.scelta = null; R.catAuto = false; } // la scelta automatica si rifà a ogni lettera
@@ -2149,7 +2150,7 @@ function renderChiusura() {
   const fine = fineMese(K), giorno = Number(fine.slice(8));
   const righe = saldiAFine(K).map((x, i) => {
     const s = sal[x.c] || {}, diff = s.banca !== undefined ? Math.round((s.banca - x.calc) * 100) / 100 : null;
-    const inp = el('input', { class: 'input', inputmode: 'decimal', placeholder: 'Saldo in banca', value: s.banca !== undefined ? String(s.banca).replace('.', ',') : '', 'aria-label': 'Saldo in banca di ' + x.c });
+    const inp = el('input', { class: 'input', inputmode: 'decimal', enterkeyhint: 'done', placeholder: 'Saldo in banca', value: s.banca !== undefined ? String(s.banca).replace('.', ',') : '', 'aria-label': 'Saldo in banca di ' + x.c });
     const controlla = () => { const n = parseNum(inp.value); if (!isFinite(n)) { delete sal[x.c]; } else sal[x.c] = { banca: n, ok: Math.abs(n - x.calc) < 0.01 }; store.set('chiusuraSaldi', tutti); renderChiusura(); };
     inp.onchange = controlla; inp.onkeydown = e => { if (e.key === 'Enter' && !invioIme(e)) inp.blur(); };
     return el('section', { class: 'tessera' + (diff ? ' tessera--errore' : '') },
@@ -3778,7 +3779,7 @@ function giornoDopo(isoD) { const d = new Date(isoD + 'T12:00'); d.setDate(d.get
 // 11/12/2026: con Supabase ognuno aggiunge i suoi conti (l'IBAN serve all'import e al collegamento con la banca)
 function formNuovoConto(aperto) {
   const nome = el('input', { class: 'input', placeholder: 'Es. Hype, Fineco', autocomplete: 'off', 'aria-label': 'Nome del conto' });
-  const iban = el('input', { class: 'input', placeholder: 'IT00 X000 0000 0000 0000 0000 000', autocomplete: 'off', autocapitalize: 'characters', 'aria-label': 'IBAN' });
+  const iban = el('input', { class: 'input', placeholder: 'IT00 X000 0000 0000 0000 0000 000', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'IBAN' });
   const desc = el('input', { class: 'input', placeholder: 'Es. conto corrente, carta prepagata', autocomplete: 'off', 'aria-label': 'Descrizione' });
   const saldo = el('input', { class: 'input', inputmode: 'decimal', placeholder: '0,00', 'aria-label': 'Saldo iniziale' });
   const btn = el('button', { class: 'btn' }, 'Aggiungi conto');

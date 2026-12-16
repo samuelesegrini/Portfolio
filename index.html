@@ -23,10 +23,10 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <!-- 16/12/2026: il font arriva insieme al CSS invece che dopo: niente salto del testo quando cambia carattere -->
 <link rel="preload" href="vendor/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=41">
+<link rel="stylesheet" href="styles.css?v=42">
 <!-- 09/12/2026: design system "scuro caldo" (ds/) e il suo adattamento alle viste esistenti -->
-<link rel="stylesheet" href="ds/ds.css?v=4">
-<link rel="stylesheet" href="ds/app.css?v=40">
+<link rel="stylesheet" href="ds/ds.css?v=5">
+<link rel="stylesheet" href="ds/app.css?v=41">
 <link rel="stylesheet" href="ds/moto.css?v=3">
 <link rel="stylesheet" href="ds/palette.css?v=2">
 </head>
@@ -229,7 +229,7 @@
             </div>
             <div class="amount">
               <span>€</span>
-              <input id="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Importo">
+              <input id="amount" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="0,00" aria-label="Importo">
             </div>
           </div>
           <div class="card">
@@ -381,7 +381,7 @@
         </div>
         <div class="griglia griglia--3" id="catKpis"></div>
         <div id="catIssues"></div>
-        <label class="cerca"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="catSearch" placeholder="Cerca categoria o sottocategoria" autocomplete="off" aria-label="Cerca categoria o sottocategoria"></label>
+        <label class="cerca"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="catSearch" type="search" placeholder="Cerca categoria o sottocategoria" autocomplete="off" aria-label="Cerca categoria o sottocategoria"></label>
         <div class="fila"><div class="segmenti segmenti--giallo" id="catFilter"><button type="button" data-v="all">Tutte</button><button type="button" data-v="used">Usate</button><button type="button" data-v="unused">Mai usate</button></div></div>
         <div class="fila" id="catSort"><button type="button" class="chip chip--piccola chip--giallo" data-v="nome">A–Z</button><button type="button" class="chip chip--piccola chip--giallo" data-v="uso">Più usate</button></div>
         <div id="catList" class="cat-lista"></div>
@@ -452,7 +452,7 @@
         <label class="cs fl" for="stTitolo">Titolo</label>
         <select id="stTitolo" class="sel wide"></select>
         <div class="st-grid">
-          <div><label class="cs fl" for="stIsin">ISIN</label><input id="stIsin" class="f" maxlength="12" autocomplete="off" autocapitalize="characters"></div>
+          <div><label class="cs fl" for="stIsin">ISIN</label><input id="stIsin" class="f" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
           <div><label class="cs fl" for="stSimbolo">Simbolo</label><input id="stSimbolo" class="f" maxlength="30" autocomplete="off"></div>
           <div class="span2"><label class="cs fl" for="stNome">Nome</label><input id="stNome" class="f" maxlength="120" autocomplete="off"></div>
           <div><label class="cs fl" for="stTipologia">Tipologia</label><input id="stTipologia" class="f" list="stTipologie" autocomplete="off"><datalist id="stTipologie"></datalist></div>
@@ -479,7 +479,7 @@
         <p class="note" id="stMsg"></p>
       </div>
       <div class="fila st1-cerca">
-        <label class="cerca"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="st1Search" placeholder="Cerca titolo, ISIN o simbolo" autocomplete="off" aria-label="Cerca titolo, ISIN o simbolo"></label>
+        <label class="cerca"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="st1Search" type="search" placeholder="Cerca titolo, ISIN o simbolo" autocomplete="off" aria-label="Cerca titolo, ISIN o simbolo"></label>
         <button id="st1New" class="st1-nuova" type="button" aria-label="Nuova transazione"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></button>
       </div>
       <div id="st1Chips" class="fila fila--scorre"></div>
@@ -535,6 +535,6 @@
 <script src="vendor/supabase.umd.min.js"></script>
 <script src="backend-supabase.js?v=18"></script>
 <script src="onboarding.js?v=1"></script>
-<script src="app.js?v=91"></script>
+<script src="app.js?v=92"></script>
 </body>
 </html>
