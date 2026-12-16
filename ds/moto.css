@@ -41,6 +41,7 @@
 .avviso.avviso--esce{animation:sfuma var(--dur-breve) var(--curva) both}
 .avviso::after{content:"";position:absolute;left:12px;right:12px;bottom:4px;height:3px;border-radius:2px;background:currentColor;opacity:.22;transform-origin:left;transform:scaleX(0)}
 .avviso.avviso--tempo::after{animation:tempo var(--durata,5s) linear both}
+.avviso.avviso--pausa::after{animation-play-state:paused} /* 16/12/2026: tempo fermo col puntatore o il fuoco sull'avviso */
 @keyframes sale{from{opacity:0;transform:translateY(12px)}}
 @keyframes sfuma{to{opacity:0}}
 @keyframes tempo{from{transform:scaleX(1)}to{transform:scaleX(0)}}

@@ -2,13 +2,15 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FHs18yyYaXQjYtqrOetzsD2wflkT2uF9yUmX4nYj/Ek='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://ybpqztpevisbbuqkyjcm.supabase.co wss://ybpqztpevisbbuqkyjcm.supabase.co ipc: http://ipc.localhost https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6VlOIllgRNxIdNTig3Er+4fEHrZSj8awbL6TX9kPF3U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://ybpqztpevisbbuqkyjcm.supabase.co wss://ybpqztpevisbbuqkyjcm.supabase.co ipc: http://ipc.localhost https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <!-- 08/12/2026: la pagina può caricare codice solo da sé stessa e parlare solo con lo script di Google (09/12/2026: e, nell'app Tauri, con la parte in Rust: ipc:) -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" id="themeColor" content="#f2f1ec">
+<!-- 16/12/2026: dice al browser quali schemi la pagina sa disegnare (sfondo, barre di scorrimento e campi già giusti prima del CSS) -->
+<meta name="color-scheme" id="schemaColori" content="light dark">
 <script>
   // applica subito il tema scelto, prima di disegnare la pagina (niente lampo di colore)
-  try { var t = JSON.parse(localStorage.getItem('fin_theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+  try { var t = JSON.parse(localStorage.getItem('fin_theme')); if (t === 'light' || t === 'dark') { document.documentElement.setAttribute('data-theme', t); document.getElementById('schemaColori').content = t; } } catch (e) {}
   // 10/12/2026: e la palette di colori (Profilo › Aspetto)
   try { var p = JSON.parse(localStorage.getItem('fin_palette')); if (/^[a-z]+$/.test(p || '')) document.documentElement.setAttribute('data-palette', p); } catch (e) {}
 </script>
@@ -22,8 +24,8 @@
 <link rel="stylesheet" href="styles.css?v=41">
 <!-- 09/12/2026: design system "scuro caldo" (ds/) e il suo adattamento alle viste esistenti -->
 <link rel="stylesheet" href="ds/ds.css?v=2">
-<link rel="stylesheet" href="ds/app.css?v=37">
-<link rel="stylesheet" href="ds/moto.css?v=2">
+<link rel="stylesheet" href="ds/app.css?v=38">
+<link rel="stylesheet" href="ds/moto.css?v=3">
 <link rel="stylesheet" href="ds/palette.css?v=1">
 </head>
 <body class="ds in-home">
@@ -521,7 +523,8 @@
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<div id="preferiti" class="preferiti hidden"><div id="preferitiFondo" class="preferiti__fondo"></div><div id="preferitiLista" class="preferiti__lista" role="dialog" aria-label="Operazioni frequenti"></div></div>
+<!-- 16/12/2026: <dialog> nativo: tiene il fuoco dentro, Esc e il tasto Indietro lo chiudono, il resto della pagina non si raggiunge -->
+<dialog id="preferiti" class="preferiti" aria-labelledby="preferitiTitolo"><div id="preferitiFondo" class="preferiti__fondo"></div><div id="preferitiLista" class="preferiti__lista"></div></dialog>
 <div id="avviso" class="avviso hidden" role="status"><span id="avvisoTesto" class="avviso__testo"></span><button type="button" id="avvisoAzione">Annulla</button></div>
 
 <script src="ds/icone.js?v=2"></script>
@@ -529,6 +532,6 @@
 <script src="vendor/supabase.umd.min.js"></script>
 <script src="backend-supabase.js?v=18"></script>
 <script src="onboarding.js?v=1"></script>
-<script src="app.js?v=88"></script>
+<script src="app.js?v=89"></script>
 </body>
 </html>

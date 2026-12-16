@@ -93,6 +93,11 @@ function toast(msg, err) {
   clearTimeout(toast._t);
   toast._t = setTimeout(() => { t.className = 'toast' + (err ? ' err' : ''); }, err ? 5000 : 2600);
 }
+// 16/12/2026: l'Invio che conferma una parola composta (tastiere giapponese, cinese, coreana…) non deve salvare né uscire dal campo;
+// keyCode 229 copre Safari, che azzera isComposing prima del keydown
+const invioIme = e => e.isComposing || e.keyCode === 229;
+// 16/12/2026: i div con role="button" si attivano con Invio e con lo Spazio, come i pulsanti veri
+const tastoAttiva = e => (e.key === 'Enter' || e.key === ' ') && !invioIme(e);
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 /* ======================= MOVIMENTO (10/12/2026) =======================
@@ -359,7 +364,7 @@ window.addEventListener('popstate', () => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('setup').classList.contains('hidden')) tornaIndietro(); });
 // foglio aperto su schermo largo: Esc o clic sul velo lo chiudono come il tasto Indietro
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('con-foglio') && $('setup').classList.contains('hidden') && (!$('preferiti') || $('preferiti').classList.contains('hidden'))) indietro(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('con-foglio') && $('setup').classList.contains('hidden') && (!$('preferiti') || !$('preferiti').open)) indietro(); });
 $('foglioVelo').onclick = () => indietro();
 /* 10/12/2026: messaggi sotto i campi, come nei moduli classici: bordo rosso + testo dell'errore,
    bordo verde quando il valore va bene, suggerimento grigio quando non c'è niente da segnalare */
@@ -580,6 +585,24 @@ function testaFoglio(sez, v) {
   }
   t.querySelector('h2').textContent = TITLES[v] || '';
 }
+/* 16/12/2026: un foglio aperto si comporta come un <dialog> modale: intestazione, barra delle schede e pagina sotto
+   diventano inert (né Tab né lettore di schermo ci arrivano), il fuoco entra nel foglio e alla chiusura torna dov'era */
+function modaleFoglio(sez, eraFoglio) {
+  document.querySelectorAll('#app > header.top, #nav, section.view:not(.foglio--esce)').forEach(x => { x.inert = !!sez && x !== sez; });
+  if (sez && !eraFoglio) {
+    modaleFoglio.prima = document.activeElement;
+    // il fuoco va sul foglio stesso (non su un suo pulsante: molte viste si ridisegnano quando arrivano i dati e lo perderebbero);
+    // il lettore di schermo legge il nome del foglio e Tab parte dal suo primo controllo
+    setTimeout(() => { // dopo il fuoco che alcune viste danno da sole al loro campo
+      if (sez.classList.contains('hidden') || sez.contains(document.activeElement)) return;
+      if (!sez.hasAttribute('tabindex')) sez.setAttribute('tabindex', '-1');
+      sez.focus({ preventScroll: true });
+    }, 60);
+  } else if (!sez && eraFoglio) {
+    const p = modaleFoglio.prima; modaleFoglio.prima = null;
+    if (p && p.isConnected && !p.closest('[inert], .hidden') && p !== document.body) p.focus({ preventScroll: true });
+  }
+}
 function go(v, tornando) {
   const prima = S.view, eraFoglio = document.body.classList.contains('con-foglio');
   if (!tornando && S.view && S.view !== v && VISTE_RADICE.indexOf(v) < 0) S.da[v] = S.view;
@@ -602,7 +625,7 @@ function go(v, tornando) {
   document.body.classList.toggle('con-foglio', !!foglio);
   if (foglio) { $('btnBack').classList.toggle('hidden', VISTE_RADICE.indexOf(sotto) >= 0); $('btnMenu').classList.toggle('hidden', VISTE_RADICE.indexOf(sotto) < 0); }
   if (v !== 'mov' && S.elim) confermaEliminazione();
-  if ($('preferiti')) $('preferiti').classList.add('hidden'); // uscendo da Movimenti l'eliminazione parte subito
+  if ($('preferiti')) chiudiPreferiti(); // uscendo da Movimenti l'eliminazione parte subito
   const n = nomeUtente(); if (n) $('btnMenu').textContent = $('navAvatar').textContent = n[0];
   const sezDi = x => x.indexOf('an-') === 0 ? 'an' : x === 'fin-nuovo' || x === 'fin-est' ? x : x.indexOf('fin') === 0 ? 'fin' : x; // le analisi (e i finanziamenti) condividono una sola sezione
   const sezione = sezDi(v), sezSotto = sezDi(sotto);
@@ -614,7 +637,7 @@ function go(v, tornando) {
     sez.classList.toggle('foglio', !!foglio && k === sezione); if (foglio && k === sezione) sez.dataset.foglio = foglio;
     // 10/12/2026: il primo popup aperto dalla pagina si chiude con la X; dentro il popup le pagine successive hanno la freccia
     if (foglio && k === sezione && !(S.da[v] && foglioDi(S.da[v]))) sez.dataset.primo = '1'; else delete sez.dataset.primo;
-    if (k === sezione && foglio) { sez.setAttribute('role', 'dialog'); sez.setAttribute('aria-modal', 'true'); } else { sez.removeAttribute('role'); sez.removeAttribute('aria-modal'); }
+    if (k === sezione && foglio) { sez.setAttribute('role', 'dialog'); sez.setAttribute('aria-modal', 'true'); sez.setAttribute('aria-label', TITLES[v] || TITLES[sotto] || 'Finestra'); } else { sez.removeAttribute('role'); sez.removeAttribute('aria-modal'); sez.removeAttribute('aria-label'); }
     if (k === sezione && foglio && DA_PROFILO.indexOf(v) >= 0 && !sez.querySelector('.intestazione')) testaFoglio(sez, v);
   });
   const sezNuova = $('v-' + sezione), resta = foglio === 'popup' && popupPrima && popupPrima !== sezNuova;
@@ -631,6 +654,7 @@ function go(v, tornando) {
     if (!tornando) sezNuova.scrollTop = 0;
   }
   $('foglioVelo').classList.toggle('hidden', !foglio);
+  modaleFoglio(foglio ? sezNuova : null, eraFoglio);
   $('title').textContent = TITLES[sotto] || TITLES[v];
   if (v === 'imp') renderImport();
   else if (v === 'cat') loadCategorie(false);
@@ -1350,7 +1374,7 @@ function renderHome() {
     const righe = Object.keys(bud).filter(p => bud[p] > 0).map(p => ({ p, s: spesoCat[p] || 0, b: bud[p] })).sort((a, b) => b.s / b.b - a.s / a.b).slice(0, 3);
     parti.push(tesseraDs('Budget di ' + nomeMeseOra.toLowerCase(), righe.map(x => {
       const pct = x.s / x.b * 100, col = pct > 100 ? 'rosso' : pct >= 80 ? 'giallo' : 'verde';
-      return el('div', { class: 'riga-budget', style: 'cursor:pointer', onclick: () => vediMovimenti({ titolo: x.p + ' · ' + nomeMeseOra.toLowerCase(), padre: x.p, dal: iso(oggi).slice(0, 8) + '01', al: iso(oggi), tipo: 'uscite' }) }, el('span', { class: 'riga-budget__nome' }, icoCategoria(x.p), x.p),
+      return el('div', { class: 'riga-budget', style: 'cursor:pointer', role: 'button', tabindex: '0', onkeydown: e => { if (tastoAttiva(e)) { e.preventDefault(); e.currentTarget.click(); } }, onclick: () => vediMovimenti({ titolo: x.p + ' · ' + nomeMeseOra.toLowerCase(), padre: x.p, dal: iso(oggi).slice(0, 8) + '01', al: iso(oggi), tipo: 'uscite' }) }, el('span', { class: 'riga-budget__nome' }, icoCategoria(x.p), x.p),
         el('div', { class: 'barra barra--' + col }, barraSpan(pct)),
         el('span', { class: 'riga-budget__valore' }, Math.round(x.s) + ' / ' + Math.round(x.b)));
     }), linkDs('Tutti', 'an-budget')));
@@ -1378,7 +1402,7 @@ function renderAnalisiHub() {
   const mesi = Array.from({ length: 12 }, (_, i) => kOra - 12 + i), dati = mesi.map(k => tot[k] || { e: 0, u: 0 });
   const E = dati.reduce((t, m) => t + m.e, 0), U = dati.reduce((t, m) => t + m.u, 0);
   const ris = dati.map(m => m.e - m.u), maxR = Math.max(1, ...ris.map(Math.abs));
-  const ord = ris.slice().sort((a, b) => a - b), mediana = ord[6] || 0;
+  const ord = ris.toSorted((a, b) => a - b), mediana = ord[6] || 0;
   const w = 300, h = 90, bw = (w - 10) / 12;
   let barre = '';
   ris.forEach((r, i) => { const hh = Math.max(2, Math.abs(r) / maxR * (h - 24)), x = 5 + i * bw + bw * .15;
@@ -1540,7 +1564,7 @@ function rigaMovimento(r) {
       el('div', { class: 'voce__sotto' }, [r.cat, r.conto].filter(Boolean).join(' · '), r.attesa ? [' · ', el('span', { class: 'pillola pillola--giallo' }, 'in attesa')] : null)),
     el('span', { class: 'voce__valore' + (r.importo > 0 ? ' t-verde' : '') }, conSegno(r.importo)));
   voce.onclick = () => { if (!voce._scorsa) apriDettaglio(r); };
-  voce.onkeydown = e => { if (e.key === 'Enter') apriDettaglio(r); else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); eliminaConAnnulla(r); } };
+  voce.onkeydown = e => { if (e.target !== voce) return; if (tastoAttiva(e)) { e.preventDefault(); apriDettaglio(r); } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); eliminaConAnnulla(r); } };
   scorriPerEliminare(voce, r);
   return el('div', { class: 'scorri', 'data-nuova': voceNuova(r) ? '1' : null }, el('span', { class: 'scorri__fondo', 'aria-hidden': 'true' }, svgIco(CESTINO), 'Elimina'), voce);
 }
@@ -1576,17 +1600,28 @@ function scorriPerEliminare(voce, r) {
 }
 
 /* ---- Annulla invece della doppia conferma (09/12/2026) ---- */
-function mostraAvviso(testo, azione, alClic, durata) {
+// durata + allaScadenza: dopo durata ms parte allaScadenza (il tempo si ferma col puntatore o il fuoco sull'avviso, vedi sotto)
+function mostraAvviso(testo, azione, alClic, durata, allaScadenza) {
   const a = $('avviso');
-  clearTimeout(mostraAvviso.t);
+  clearTimeout(mostraAvviso.t); fermaScadenza();
+  if (durata && allaScadenza) mostraAvviso.scad = { fn: allaScadenza, resta: durata };
   $('avvisoTesto').textContent = testo;
   $('avvisoAzione').textContent = azione;
   $('avvisoAzione').onclick = alClic;
-  a.classList.remove('hidden', 'avviso--esce', 'avviso--tempo'); void a.offsetWidth; // riparte l'animazione anche se era già visibile
+  a.classList.remove('hidden', 'avviso--esce', 'avviso--tempo', 'avviso--pausa'); void a.offsetWidth; // riparte l'animazione anche se era già visibile
   if (durata) { a.style.setProperty('--durata', durata + 'ms'); a.classList.add('avviso--tempo'); } // 10/12/2026: si vede quanto tempo resta per annullare
+  ripartiScadenza();
+}
+function fermaScadenza() { const sc = mostraAvviso.scad; if (sc && sc.timer) { clearTimeout(sc.timer); sc.timer = null; sc.resta = Math.max(800, sc.fine - Date.now()); } }
+function ripartiScadenza() {
+  const sc = mostraAvviso.scad, a = $('avviso'); if (!sc || sc.timer) return;
+  if (a.matches(':hover') && matchMedia('(hover:hover)').matches || a.contains(document.activeElement)) { a.classList.add('avviso--pausa'); return; }
+  sc.fine = Date.now() + sc.resta; sc.timer = setTimeout(() => { mostraAvviso.scad = null; sc.fn(); }, sc.resta);
+  a.classList.remove('avviso--pausa');
 }
 // 10/12/2026: l'avviso esce sfumando invece di sparire di colpo
 function nascondiAvviso() {
+  fermaScadenza(); mostraAvviso.scad = null;
   const a = $('avviso'); if (a.classList.contains('hidden')) return;
   clearTimeout(mostraAvviso.t);
   if (!moto()) { a.classList.add('hidden'); return; }
@@ -1596,22 +1631,32 @@ function nascondiAvviso() {
 function eliminaConAnnulla(r) {
   if (S.elim) confermaEliminazione(); // una alla volta: la precedente parte subito
   S.movNascoste.add(chiaveOp(r));
-  S.elim = { r, timer: setTimeout(confermaEliminazione, 5000) };
-  mostraAvviso((r.desc || r.cat) + ' ' + eur(r.importo) + ' eliminata', 'Annulla', annullaEliminazione, 5000);
+  S.elim = { r };
+  mostraAvviso((r.desc || r.cat) + ' ' + eur(r.importo) + ' eliminata', 'Annulla', annullaEliminazione, 5000, confermaEliminazione);
   renderMovimenti();
 }
 function annullaEliminazione() {
   const e = S.elim; if (!e) return;
-  clearTimeout(e.timer); S.elim = null;
+  S.elim = null;
   S.voceNuova = { chiave: chiaveOp(e.r), t: Date.now() }; // la riga torna al suo posto aprendo lo spazio
   S.movNascoste.delete(chiaveOp(e.r));
   nascondiAvviso(); renderMovimenti();
 }
 function confermaEliminazione() {
   const e = S.elim; if (!e) return;
-  clearTimeout(e.timer); S.elim = null; nascondiAvviso();
+  S.elim = null; nascondiAvviso();
   eliminaOperazione(e.r).finally(() => { S.movNascoste.delete(chiaveOp(e.r)); aggiornaMovPresto(); if (S.view === 'home') renderHome(); });
 }
+/* 16/12/2026: col puntatore sopra l'avviso o col fuoco sul suo pulsante il tempo per annullare si ferma
+   (chi legge lentamente o usa la tastiera ha tutto il tempo che serve) e riparte quando ci si sposta */
+(function () {
+  const a = $('avviso');
+  const ferma = () => { if (!mostraAvviso.scad) return; fermaScadenza(); a.classList.add('avviso--pausa'); };
+  a.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') ferma(); });
+  a.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') setTimeout(ripartiScadenza, 0); });
+  a.addEventListener('focusin', ferma);
+  a.addEventListener('focusout', () => setTimeout(ripartiScadenza, 0));
+})();
 // chiudendo o nascondendo l'app l'eliminazione non va persa
 window.addEventListener('pagehide', confermaEliminazione);
 document.addEventListener('visibilitychange', () => { if (document.hidden) confermaEliminazione(); });
@@ -1730,7 +1775,7 @@ function renderRapido2() {
     else if (R.scelta && R.scelta.d && norm(R.scelta.d) !== norm(R.desc)) { R.scelta = null; R.cat = null; R.catManuale = false; }
     renderRapidoSugg();
   };
-  inp.onkeydown = e => { if (e.key === 'Enter' && rapDescrizione() && R.cat) salvaRapido(); };
+  inp.onkeydown = e => { if (e.key === 'Enter' && !invioIme(e) && rapDescrizione() && R.cat) salvaRapido(); };
   fill(box, [
     rapTesta(2, () => { R.passo = 1; renderRapido(); }),
     el('section', { class: 'tessera' }, el('div', { class: 'tessera__testa', style: 'align-items:center' },
@@ -1969,7 +2014,7 @@ function renderDettaglio() {
       azione(azioneSvg('<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>', 'verde'), 'Ripeti oggi', 't-verde', () => ripeti(r)),
       azione(azioneSvg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', 'blu'), 'Modifica', '', () => startEdit(r)),
       azione(azioneSvg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', 'rosso'), 'Elimina', 't-rosso', () => { go('mov', true); eliminaConAnnulla(r); })),
-    altre.length ? tesseraDs('Altre volte', altre.map(x => el('div', { class: 'voce', style: 'cursor:pointer', onclick: () => apriDettaglio(x) },
+    altre.length ? tesseraDs('Altre volte', altre.map(x => el('div', { class: 'voce', style: 'cursor:pointer', role: 'button', tabindex: '0', onkeydown: e => { if (tastoAttiva(e)) { e.preventDefault(); apriDettaglio(x); } }, onclick: () => apriDettaglio(x) },
       el('span', { class: 'icona-tessera icona-tessera--mini' }, icoCategoria(x.cat, x.padre, x.desc)),
       el('div', { class: 'voce__testi' }, el('div', { class: 'voce__titolo' }, x.desc || x.cat), el('div', { class: 'voce__sotto' }, giornoLeggibile(isoDa(x)) + ' · ' + x.conto)),
       el('span', { class: 'voce__valore' + (x.importo > 0 ? ' t-verde' : '') }, conSegno(x.importo)))), null, nota) : null,
@@ -2002,16 +2047,16 @@ function frequenti() {
 function apriPreferiti() {
   const lista = frequenti(), box = $('preferiti');
   if (!lista.length) { toast('Ancora nessuna operazione frequente: tocca + per inserirne una'); return; }
-  fill($('preferitiLista'), [el('div', { class: 'preferiti__titolo' }, 'Le più frequenti · un tocco e salvi')].concat(lista.map(f => el('button', { type: 'button', class: 'tessera rap-scelta', onclick: () => {
+  fill($('preferitiLista'), [el('h1', { class: 'preferiti__titolo', id: 'preferitiTitolo' }, 'Le più frequenti · un tocco e salvi')].concat(lista.map(f => el('button', { type: 'button', class: 'tessera rap-scelta', onclick: () => {
       chiudiPreferiti();
       if (f.fisso) ripeti(f.r, true); else { ripeti(f.r); S.rap.cifre = ''; S.rap.segnoFisso = f.segno; S.rap.sign = f.segno; renderRapido(); }
     } },
     el('span', { class: 'icona-tessera' }, icoCategoria(f.r.cat, f.r.padre, f.r.desc)),
     el('span', { class: 'voce__testi' }, el('span', { class: 'voce__titolo' }, f.r.desc), el('span', { class: 'voce__sotto' }, f.r.cat + ' · ' + f.r.conto + (f.fisso ? '' : ' · importo da scrivere'))),
     el('span', { class: 'voce__valore' }, f.fisso ? eur(Math.abs(f.r.importo)) : '…')))));
-  box.classList.remove('hidden');
+  if (!box.open) box.showModal(); // 16/12/2026: <dialog> modale: fuoco sulla prima operazione, Esc e Indietro chiudono
 }
-function chiudiPreferiti() { $('preferiti').classList.add('hidden'); }
+function chiudiPreferiti() { const box = $('preferiti'); if (box.open) box.close(); }
 (function () {
   const piu = document.querySelector('#nav .scheda-piu'); if (!piu) return;
   let t = null, lunga = false;
@@ -2019,8 +2064,10 @@ function chiudiPreferiti() { $('preferiti').classList.add('hidden'); }
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => piu.addEventListener(ev, () => clearTimeout(t)));
   piu.addEventListener('contextmenu', e => e.preventDefault());
   piu.addEventListener('click', e => { if (lunga) { e.stopImmediatePropagation(); e.preventDefault(); lunga = false; } }, true);
-  $('preferitiFondo').onclick = chiudiPreferiti;
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') chiudiPreferiti(); });
+  // clic fuori dalla lista (sul velo o sulla striscia della barra in basso) chiude, come closedby="any"
+  const box = $('preferiti'); let fuori = false;
+  box.addEventListener('pointerdown', e => { fuori = e.target === box || e.target === $('preferitiFondo'); });
+  box.addEventListener('click', e => { if (fuori && (e.target === box || e.target === $('preferitiFondo'))) chiudiPreferiti(); fuori = false; });
 })();
 
 
@@ -2104,7 +2151,7 @@ function renderChiusura() {
     const s = sal[x.c] || {}, diff = s.banca !== undefined ? Math.round((s.banca - x.calc) * 100) / 100 : null;
     const inp = el('input', { class: 'input', inputmode: 'decimal', placeholder: 'Saldo in banca', value: s.banca !== undefined ? String(s.banca).replace('.', ',') : '', 'aria-label': 'Saldo in banca di ' + x.c });
     const controlla = () => { const n = parseNum(inp.value); if (!isFinite(n)) { delete sal[x.c]; } else sal[x.c] = { banca: n, ok: Math.abs(n - x.calc) < 0.01 }; store.set('chiusuraSaldi', tutti); renderChiusura(); };
-    inp.onchange = controlla; inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+    inp.onchange = controlla; inp.onkeydown = e => { if (e.key === 'Enter' && !invioIme(e)) inp.blur(); };
     return el('section', { class: 'tessera' + (diff ? ' tessera--errore' : '') },
       el('div', { class: 'fila', style: 'flex-wrap:nowrap;gap:12px' }, el('span', { class: 'icona-tessera' }, icoConto(x.c, i)),
         el('div', { style: 'flex:1;min-width:0' }, el('div', { style: 'font-size:14.5px;font-weight:900' }, x.c), el('div', { class: 'voce__sotto' }, 'calcolato ' + eur(x.calc))),
@@ -2458,7 +2505,7 @@ function renderConfronto() {
   };
   setupSel('aY', 'aM', 'a'); setupSel('bY', 'bM', 'b');
   fill($('cmpPresets'), cmpPresets().map(([label, v]) => chip(label,
-    JSON.stringify(v) === JSON.stringify(S.cmp), () => { S.cmp = JSON.parse(JSON.stringify(v)); store.set('cmp', S.cmp); renderConfronto(); }, 'sm')));
+    JSON.stringify(v) === JSON.stringify(S.cmp), () => { S.cmp = structuredClone(v); store.set('cmp', S.cmp); renderConfronto(); }, 'sm')));
   segBind('cmpType', 'cmpType', renderConfronto);
   segBind('cmpLevel', 'cmpLevel', renderConfronto);
 
@@ -2605,7 +2652,7 @@ function renderConto() {
   const ctrl = el('input', { class: 'input', inputmode: 'decimal', value: S.contoCtrl || '', placeholder: 'Saldo in banca', 'aria-label': 'Saldo che vedi in banca' });
   const reale = parseNum(S.contoCtrl || ''), diff = isFinite(reale) ? Math.round((saldo - reale) * 100) / 100 : null;
   const controlla = () => { S.contoCtrl = ctrl.value; renderConto(); };
-  ctrl.onkeydown = e => { if (e.key === 'Enter') controlla(); };
+  ctrl.onkeydown = e => { if (e.key === 'Enter' && !invioIme(e)) controlla(); };
   parti.push(el('section', { class: 'tessera' },
     el('div', { class: 'tessera__titolo' }, 'Controllo con la banca'), el('div', { class: 'tessera__sotto' }, 'Scrivi il saldo che vedi oggi nell\'app della banca'),
     el('div', { class: 'fila conto-ctrl' }, ctrl, el('button', { type: 'button', class: 'bottone-piccolo', onclick: controlla }, 'Controlla')),
@@ -3007,8 +3054,7 @@ function renderFinNuovo() {
   const elimina = () => {
     const l = finLista(), tolto = l.find(x => x.id === esistente.id);
     finSalva(l.filter(x => x.id !== esistente.id)); S.finBozza = null; go('fin', true);
-    mostraAvviso('Finanziamento eliminato', 'Annulla', () => { finSalva(finLista().concat(tolto)); nascondiAvviso(); renderFin(); }, 5000);
-    clearTimeout(S.finAvvisoT); S.finAvvisoT = setTimeout(nascondiAvviso, 5000);
+    mostraAvviso('Finanziamento eliminato', 'Annulla', () => { finSalva(finLista().concat(tolto)); nascondiAvviso(); renderFin(); }, 5000, nascondiAvviso);
   };
   fill(box, [finTesta('', esistente ? 'Modifica finanziamento' : 'Nuovo finanziamento'), tipi,
     el('section', { class: 'tessera fin-modulo' }, campo('Nome', 'nome', { placeholder: FIN_TIPI[B.tipo] }),
@@ -3383,10 +3429,10 @@ function impRowEl(r) {
   const fillP = () => fill(selP, [el('option', { value: '' }, 'Categoria…')].concat(S.cfg.categorie.map(c => el('option', { value: c.padre }, c.padre))));
   // Tutte le sottocategorie, raggruppate per padre: quella del padre scelto in cima
   const fillF = () => {
-    const gruppi = S.cfg.categorie.slice().sort((a, b) =>
+    const gruppi = S.cfg.categorie.toSorted((a, b) =>
       (b.padre === r.padre) - (a.padre === r.padre) || a.padre.localeCompare(b.padre));
     fill(selF, [el('option', { value: '' }, 'Sottocategoria…')].concat(gruppi.map(c =>
-      el('optgroup', { label: c.padre }, c.figli.slice().sort((a, b) => a.localeCompare(b)).map(f => el('option', { value: f }, f))))));
+      el('optgroup', { label: c.padre }, c.figli.toSorted((a, b) => a.localeCompare(b)).map(f => el('option', { value: f }, f))))));
     selF.value = r.figlio || '';
   };
   fillP(); selP.value = r.padre || ''; fillF();
@@ -3642,7 +3688,7 @@ function renderCatAdd() {
   });
   $('catAddPadreBox').classList.toggle('hidden', A.tipo !== 'figlio');
   const sel = $('catAddPadre');
-  const padri = C.padri.slice().sort((a, b) => a.nome.localeCompare(b.nome));
+  const padri = C.padri.toSorted((a, b) => a.nome.localeCompare(b.nome));
   if (A.idPadre === null && padri.length) A.idPadre = padri[0].id;
   fill(sel, padri.map(p => el('option', { value: p.id }, 'Sotto ' + p.nome)));
   sel.value = A.idPadre;
@@ -3982,7 +4028,7 @@ function renderSt1() {
     return el('section', { class: 'tessera inv-tx' + (U.nuovi.indexOf(t.id) >= 0 ? ' inv-tx--nuova' : '') },
       el('div', { class: 'inv-tx__riga' },
         el('span', { class: 'pillola ' + (vendita ? 'pillola--arancio' : 'pillola--verde'), onclick: apri }, t.tipo || '—'),
-        el('div', { class: 'voce__testi', role: 'button', tabindex: '0', 'aria-expanded': aperta ? 'true' : 'false', onclick: apri, onkeydown: e => { if (e.key === 'Enter') apri(); } },
+        el('div', { class: 'voce__testi', role: 'button', tabindex: '0', 'aria-expanded': aperta ? 'true' : 'false', onclick: apri, onkeydown: e => { if (tastoAttiva(e)) { e.preventDefault(); apri(); } } },
           el('div', { class: 'voce__titolo' }, t.nome || t.isin),
           el('div', { class: 'voce__sotto' }, giornoAnno(t.data) + ' · ' + fmtNum(t.qta) + ' × ' + eur(t.prezzo || 0))),
         el('div', { class: 'inv-tx__destra' }, el('div', { class: 'voce__valore' }, eur((t.qta || 0) * (t.prezzo || 0))),
@@ -4531,7 +4577,7 @@ function anCategoria() {
           .concat(anno ? [{ t: String(Number(per) - 1), col: 'var(--muto)', dash: 1 }] : [])), chartBox('anCat')),
       card('', el('p', { class: 'ct' }, 'Confronto con l\'anno prima'), el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl' },
         el('thead', null, el('tr', null, ['Mese', 'Importo', 'Anno prima', 'Differenza'].map(h => el('th', null, h)))),
-        el('tbody', null, mesi.slice().reverse().map(k => { const a = v(k), b = v(k - 12);
+        el('tbody', null, mesi.toReversed().map(k => { const a = v(k), b = v(k - 12);
           return el('tr', null, el('td', null, MESI_LUNGHI[k % 12] + ' ' + Math.floor(k / 12)), el('td', null, eur(a)), el('td', null, eur(b)), el('td', null, (a || b) ? signed(a - b) : '—')); }))))))
   ]);
   makeChart('anCat', { type: 'bar', data: { labels: mesi.map(k => anno ? MESI[k % 12] : etichettaMese(k)), datasets: [
@@ -4603,7 +4649,7 @@ function anStagionalita() {
     el('span', { class: 'hint' }, 'Anno evidenziato'),
     sel('anStagA', anni.map(y => [String(y), String(y)]), U.stagAnno, x => { U.stagAnno = x; renderAn(); }, 'Anno evidenziato'),
     el('span', { class: 'hint' }, 'Media di'),
-    el('div', { class: 'chips' }, anni.slice().sort().map(y => chip(String(y), media_.indexOf(y) >= 0, () => {
+    el('div', { class: 'chips' }, anni.toSorted().map(y => chip(String(y), media_.indexOf(y) >= 0, () => {
       U.stagMedia = media_.indexOf(y) >= 0 ? media_.filter(x => x !== y) : media_.concat(y); renderAn(); })))
   ]);
   const per = {}; // anno -> [12], solo mesi completi
@@ -4615,7 +4661,7 @@ function anStagionalita() {
   const max = valide[0], min = valide[valide.length - 1];
   const mm = valide.length ? valide.reduce((t, x) => t + x[0], 0) / valide.length : 0;
   const totA = corr.reduce((t, x) => t + (x || 0), 0), nA = corr.filter(x => x !== null).length || 1;
-  const nomeMedia = media_.length ? media_.slice().sort().join(', ') : 'nessun anno';
+  const nomeMedia = media_.length ? media_.toSorted().join(', ') : 'nessun anno';
   fill($('anBody'), [
     media_.length ? null : el('section', { class: 'tessera inv-avviso', style: 'margin-bottom:12px' }, el('span', { class: 'distintivo distintivo--grande distintivo--giallo' }, '!'),
       el('div', null, 'Nessun anno nella media: scegli almeno un anno in "Media di". La stagionalità diventa utile da quando hai un anno intero di dati.')),
@@ -4646,7 +4692,7 @@ function anTasso() {
   const r1 = x => x === null ? null : Math.round(x * 10) / 10;
   const mensile = mesi.map(k => r1(tasso(k))), m12 = mesi.map(k => r1(finestra(k, 12)));
   const valid = mesi.map((k, i) => [mensile[i], k]).filter(x => x[0] !== null);
-  const best = valid.slice().sort((a, b) => b[0] - a[0])[0], worst = valid.slice().sort((a, b) => a[0] - b[0])[0];
+  const best = valid.toSorted((a, b) => b[0] - a[0])[0], worst = valid.toSorted((a, b) => a[0] - b[0])[0];
   const fmtP = x => x === null || x === undefined ? '—' : x.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '%';
   fill($('anBody'), [
     el('div', { class: 'kpis' },
@@ -4708,7 +4754,7 @@ function anBudget() {
           try { await anSalva('budget', p, n); toast(t === '' ? 'Budget di ' + p + ' tolto' : 'Budget di ' + p + ' salvato'); renderAn(); }
           catch (e) { toast('Errore: ' + e.message, true); }
         };
-        inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+        inp.onkeydown = e => { if (e.key === 'Enter' && !invioIme(e)) inp.blur(); };
       }
       return el('section', { class: 'tessera' }, el('div', { class: 'fila', style: 'flex-wrap:nowrap;gap:12px;align-items:flex-start' },
         k ? svgIco(Icone.categoria(k, 30)) : null,
@@ -4903,7 +4949,7 @@ function xirr(flussi) {
 }
 function calcolaRend() {
   const R = S.rend, oggi = R.oggi, kOggi = kDi(oggi);
-  const tr = R.transazioni.slice().sort((a, b) => a[0] < b[0] ? -1 : 1);
+  const tr = R.transazioni.toSorted((a, b) => a[0] < b[0] ? -1 : 1);
   // posizioni per titolo (costo medio)
   const pos = {};
   let versato = 0, commissioni = 0;
@@ -5091,7 +5137,7 @@ function controlliOperazioni() {
   if (S.cfg && S.cfg.categorie) out.push({ cod: 'catx', titolo: 'Categoria che non esiste più', liv: 'medio',
     desc: 'La sottocategoria non è tra quelle di DB_Dati (forse rinominata o cancellata).',
     soloFoglio: true,
-    voci: (() => { const g = {}; ops.filter(o => o.fig && !padreOf[o.fig]).forEach(o => { (g[o.fig] = g[o.fig] || []).push(o); });
+    voci: (() => { const g = Object.groupBy(ops.filter(o => o.fig && !padreOf[o.fig]), o => o.fig);
       return Object.keys(g).sort((x, y) => g[y].length - g[x].length).map(f => ({ key: 'catx:' + f, testo: f + ' (' + (g[f][0].pad || 'senza padre') + ')',
         sotto: g[f].length + (g[f].length === 1 ? ' operazione' : ' operazioni') + ' · ultima ' + fmtD(g[f].map(o => o.d).sort().pop()) + ' · rinominala nel foglio o ricreala in Categorie' })); })() });
   // 3 descrizione, date, conti
@@ -5104,7 +5150,7 @@ function controlliOperazioni() {
   // 4 importi insoliti per sottocategoria
   const perFig = {};
   ops.filter(o => !giro(o) && o.fig).forEach(o => { (perFig[o.fig] = perFig[o.fig] || []).push(Math.abs(o.imp)); });
-  const mediana = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const mediana = a => { const s = a.toSorted((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   const med = {}; Object.keys(perFig).forEach(f => { if (perFig[f].length >= 6) med[f] = mediana(perFig[f]); });
   out.push({ cod: 'imp', titolo: 'Importo molto diverso dal solito', liv: 'basso',
     desc: 'Più di 5 volte l\'importo tipico di quella sottocategoria (e oltre 150 € di differenza): può essere una virgola sbagliata, o una spesa davvero eccezionale.',
@@ -5240,7 +5286,7 @@ function renderSalute() {
       el('button', { class: 'chip chip--piccola', 'aria-pressed': U.mostraIgnorati ? 'true' : 'false', type: 'button', onclick: () => { U.mostraIgnorati = !U.mostraIgnorati; renderSalute(); } }, 'Mostra gli ignorati · ' + ignorati)),
     !conId ? el('div', { class: 'warn', style: 'margin-top:12px' }, 'Aggiorna Code.gs per poter modificare ed eliminare le operazioni da questa pagina.') : null,
     ...sezioni.map(s => el('div', null, el('div', { class: 'sezione sd-sez' }, s.nome),
-      s.controlli.length ? el('div', { class: 'an-grid' }, s.controlli.slice().sort((a, b) => (b.attive.length > 0) - (a.attive.length > 0)).map(cardControllo))
+      s.controlli.length ? el('div', { class: 'an-grid' }, s.controlli.toSorted((a, b) => (b.attive.length > 0) - (a.attive.length > 0)).map(cardControllo))
         : el('div', { class: 'card note' }, 'Dati degli investimenti non disponibili.')))
   ]);
   $('sdSrc').textContent = 'Fonte: foglio Operazioni e DB_Stock · aggiornato ' + new Date(S.an.ts).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) + '.';
@@ -5654,7 +5700,7 @@ function renderCerca() {
 
   const lista = filtraCerca();
   const usc = lista.filter(o => o.imp < 0).reduce((t, o) => t - o.imp, 0), ent = lista.filter(o => o.imp > 0).reduce((t, o) => t + o.imp, 0);
-  const ord = lista.slice().sort(U.ord === 'importo' ? (a, b) => Math.abs(b.imp) - Math.abs(a.imp) : (a, b) => b.d.localeCompare(a.d) || (b.id - a.id));
+  const ord = lista.toSorted(U.ord === 'importo' ? (a, b) => Math.abs(b.imp) - Math.abs(a.imp) : (a, b) => b.d.localeCompare(a.d) || (b.id - a.id));
 
   // pannello dei filtri (tavola H-Filtri)
   const seg = (k, voci) => el('div', { class: 'segmenti segmenti--blu' }, ...voci.map(([v, t]) => el('button', { type: 'button', 'aria-pressed': U[k] === v ? 'true' : 'false', onclick: () => ch(k, v) }, t)));
@@ -5769,6 +5815,7 @@ function applyTheme(t, salva) {
   }
   if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
   else document.documentElement.removeAttribute('data-theme');
+  $('schemaColori').content = t === 'light' || t === 'dark' ? t : 'light dark'; // 16/12/2026: anche i controlli del browser seguono il tema
   coloreBarra();
   document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === t));
   if (S.view.indexOf('an-') === 0) renderAn();
@@ -5778,6 +5825,11 @@ function applyTheme(t, salva) {
 }
 document.querySelectorAll('#themeSeg button').forEach(b => b.onclick = () => applyTheme(b.dataset.v, true));
 mqDark.addEventListener('change', () => { if (store.get('theme', 'auto') === 'auto') applyTheme('auto', false); });
+// 16/12/2026: tema o colori cambiati in un'altra scheda del browser: questa si allinea subito
+window.addEventListener('storage', e => {
+  if (e.key === 'fin_theme') applyTheme(store.get('theme', 'auto'), false);
+  else if (e.key === 'fin_palette') applyPalette(store.get('palette', 'scuro-caldo'), false);
+});
 applyPalette(store.get('palette', 'scuro-caldo'), false);
 applyTheme(store.get('theme', 'auto'), false);
 setDate(0);

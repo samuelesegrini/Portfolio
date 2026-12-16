@@ -160,8 +160,12 @@ body.senza-barra{padding-bottom:0}
 .azione{flex:1;height:64px;border:0;border-radius:16px;background:var(--tessera);box-shadow:0 4px 0 var(--bordo);color:var(--testo);font-family:inherit;font-size:12.5px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}
 .azione.t-verde{color:var(--verde-testo)}.azione.t-rosso{color:var(--rosso-testo)}
 .azione:active{transform:translateY(3px);box-shadow:0 1px 0 var(--bordo)}
-.preferiti{position:fixed;inset:0;z-index:15}
-.preferiti.hidden{display:none}
+/* 16/12/2026: è un <dialog> modale (sta nello strato in cima): tolgo cornice e sfondo del browser, occupa tutto lo schermo e
+   lo scorrimento non passa alla pagina sotto */
+.preferiti{position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:inherit;overflow:hidden;overscroll-behavior:contain}
+.preferiti::backdrop{background:transparent;overflow:hidden;overscroll-behavior:contain}
+.preferiti__titolo{margin:0}
+.view.foglio:focus{outline:none} /* 16/12/2026: il foglio riceve il fuoco all'apertura solo per i lettori di schermo */
 .preferiti__fondo{position:absolute;inset:0 0 76px;background:rgba(20,19,17,.82)}
 .preferiti__lista{position:absolute;left:16px;right:16px;bottom:110px;max-width:528px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
 .preferiti__titolo{font-size:13px;font-weight:800;color:#F4F3F1;padding-left:4px}
