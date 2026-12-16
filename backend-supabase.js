@@ -19,7 +19,9 @@
       document.head.appendChild(s);
     }));
   }
-  window.addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => caricaLibreria().catch(() => {})));
+  // (chi usa il foglio Google o la modalità prova non la scarica mai: solo al primo avvio o con Supabase)
+  const usaSupabase = () => { try { const c = JSON.parse(localStorage.getItem('fin_cfg')); return !c || c.url === 'supabase'; } catch (e) { return true; } };
+  window.addEventListener('load', () => { if (usaSupabase()) (window.requestIdleCallback || setTimeout)(() => caricaLibreria().catch(() => {})); });
   async function client() {
     if (sb) return sb;
     await caricaLibreria();

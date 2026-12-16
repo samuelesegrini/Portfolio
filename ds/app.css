@@ -69,7 +69,7 @@ body.in-home .top{display:none}
 .scorri--attivo .scorri__fondo{visibility:visible}
 .scorri .voce{background:var(--tessera);border-bottom:0;padding:10px 14px;touch-action:pan-y;cursor:pointer;user-select:none;-webkit-user-select:none;position:relative}
 .scorri .voce:focus-visible{outline:3px solid var(--blu);outline-offset:-3px}
-.voce__sotto .pillola{font-size:10.5px;padding:2px 6px}
+.voce__sotto .pillola{font-size:12px;padding:2px 6px}
 .mov-nota{text-align:center;font-size:12px;font-weight:700;color:var(--muto)}
 .mov-nota .collegamento{font-size:inherit}
 .avviso.hidden{display:none!important}
@@ -191,7 +191,7 @@ body.senza-barra{padding-bottom:0}
 .chiusa-testa{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:12px 0 4px}
 .chiusa-testa h1{margin:0;font-size:28px;font-weight:900}
 .serie{display:flex;justify-content:space-between;gap:6px}
-.serie__mese{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--muto)}
+.serie__mese{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--muto)}
 .serie__pallino{width:30px;height:30px;border-radius:50%;background:var(--traccia);display:grid;place-items:center;font-size:13px;font-weight:900}
 .serie__pallino--fatto{background:var(--verde);color:var(--verde-inchiostro)}
 .carte-avanzamento{display:flex;gap:6px}
@@ -509,9 +509,9 @@ body.senza-barra{padding-bottom:0}
 /* 09/12/2026: Investimenti › Rendimento come H-Investimenti */
 .rend-msci{display:flex;gap:12px;align-items:center;font-size:13px;line-height:1.4}
 .rend-titoli .voce{gap:10px}
-.rend-peso{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--teal-tenue);font-size:11px;font-weight:800;color:var(--teal-testo)}
+.rend-peso{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--teal-tenue);font-size:12px;font-weight:800;color:var(--teal-testo)}
 .rend-titoli .voce__valore{text-align:right}
-.rend-g{font-size:11px;font-weight:700;margin-top:2px}
+.rend-g{font-size:12px;font-weight:700;margin-top:2px}
 .rend-tabella{margin-top:10px}
 .rend-tabella summary{cursor:pointer;font-weight:700;color:color-mix(in oklab,var(--verde) 72%,var(--testo));font-size:13px;padding:6px 0}
 .fill.teal{background:var(--teal)}
@@ -574,3 +574,9 @@ body:has(#setup:not(.hidden)) .prova-barra,body:has(#lock:not(.hidden)) .prova-b
 @media (hover:hover) and (pointer:fine){.fila--scorre,.chips.scroll{scrollbar-width:auto;scrollbar-color:var(--muto) transparent}}
 .tbl-wrap:focus-visible{outline:3px solid var(--blu);outline-offset:2px} /* 16/12/2026: le tabelle larghe si scorrono anche da tastiera */
 .cerca:focus-within{box-shadow:0 0 0 2px var(--verde)} /* 16/12/2026: si vede quando la ricerca ha il cursore (l'input dentro non ha bordo) */
+/* 16/12/2026: sul telefono ogni cosa da toccare ha almeno 44 px di area utile in altezza, senza cambiare l'aspetto:
+   un ::after trasparente allarga la zona sensibile sopra e sotto (se l'elemento è già alto 44 px non cambia nulla) */
+@media (pointer:coarse){
+  :is(.chip,.segmenti button,.seg button,.scheda,.tasto-testo,.collegamento,.link,.bottone-piccolo,.riga-budget,.pat-debiti,.prova-barra button,.schede button){position:relative}
+  :is(.chip,.segmenti button,.seg button,.scheda,.tasto-testo,.collegamento,.link,.bottone-piccolo,.riga-budget,.pat-debiti,.prova-barra button,.schede button)::after{content:"";position:absolute;inset:min(0px,calc((100% - 44px) / 2)) min(0px,calc((100% - 44px) / 2))}
+}

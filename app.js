@@ -183,7 +183,9 @@ function nuovaVisita(sezione) { const p = 'v-' + sezione + ':'; entrateViste.for
 function entraVista(sez, tipo) {
   if (!tipo || document.hidden) return;
   if (!moto()) tipo = 'scheda'; // con "Riduci movimento" solo una breve dissolvenza
-  sez.classList.remove('entra-avanti', 'entra-indietro', 'entra-scheda', 'entra-sale'); void sez.offsetWidth;
+  const classi = ['entra-avanti', 'entra-indietro', 'entra-scheda', 'entra-sale'], aveva = classi.some(c => sez.classList.contains(c));
+  sez.classList.remove(...classi);
+  if (aveva) void sez.offsetWidth; // 16/12/2026: il ricalcolo forzato serve solo per far ripartire un'animazione già in corso
   sez.classList.add('entra-' + tipo);
   const via = e => { if (e.target !== sez) return; sez.classList.remove('entra-' + tipo); sez.removeEventListener('animationend', via); };
   sez.addEventListener('animationend', via);
@@ -1253,7 +1255,6 @@ function makeChart(id, config) {
   }
   // 08/12/2026: libero i grafici rimasti in memoria delle pagine che non sono più visibili
   Object.keys(S.charts).forEach(k => { const c = S.charts[k]; if (c && (!c.canvas || !c.canvas.isConnected)) { c.destroy(); delete S.charts[k]; } });
-  if (S.charts[id]) S.charts[id].destroy();
   config.plugins = (config.plugins || []).concat(crosshair);
   // 10/12/2026: il grafico si anima solo la prima volta che compare nella visita, mai cambiando filtro o periodo:
   // le barre crescono dalla base (animazione di Chart.js), le linee si scoprono da sinistra (clip-path sul canvas)
@@ -1262,9 +1263,18 @@ function makeChart(id, config) {
   const barre = config.type === 'bar' || ((config.data && config.data.datasets) || []).some(d => d.type === 'bar');
   config.options = Object.assign({}, config.options, { animation: prima && barre ? { duration: 500, easing: 'easeOutCubic' } : false });
   cv.classList.remove('grafico--svela');
-  if (prima && !barre) { void cv.offsetWidth; cv.classList.add('grafico--svela'); }
-  S.charts[id] = new Chart(cv, config);
+  // 16/12/2026: il grafico si disegna subito dopo che la pagina è comparsa (il tocco risponde prima, Modern Web Guidance "break up long tasks");
+  // se nel frattempo arriva un altro disegno dello stesso grafico vale solo l'ultimo
+  const turno = {}; graficiInAttesa[id] = turno;
+  requestAnimationFrame(() => setTimeout(() => {
+    if (graficiInAttesa[id] !== turno || !cv.isConnected) return;
+    delete graficiInAttesa[id];
+    if (S.charts[id]) S.charts[id].destroy();
+    if (prima && !barre) cv.classList.add('grafico--svela'); // la classe arriva dopo il primo disegno: l'animazione parte da sola
+    S.charts[id] = new Chart(cv, config);
+  }, 0));
 }
+const graficiInAttesa = {};
 /* 09/12/2026: senza dati (tutto a zero) Chart.js disegna un asse -1…1 a passi di 0,2 e le etichette
    arrotondate si ripetono ("1 €, 1 €"): do un intervallo minimo all'asse e tolgo i valori con la stessa etichetta. */
 function assePulito(fmt, vuoto) {
@@ -4542,7 +4552,7 @@ function anRicorrenti() {
         el('span', { class: 'icona-tessera' }, icoCategoria(g.fig, padreOf[g.fig], g.desc)),
         el('div', { class: 'voce__testi' }, el('div', { class: 'voce__titolo' }, g.desc),
           el('div', { class: 'voce__sotto' }, 'in ' + g.nm + (g.nm === 1 ? ' mese' : ' mesi') + ' su 12 · ' + g.fig + ' · ' + g.conto + ' · ultima ' + fmtD(g.ultima))),
-        el('span', { class: 'voce__valore', style: 'text-align:right' }, eur(g.media), el('div', { class: 'kpi__nota', style: 'font-size:11px' }, eur0(g.tot) + '/anno'))))
+        el('span', { class: 'voce__valore', style: 'text-align:right' }, eur(g.media), el('div', { class: 'kpi__nota', style: 'font-size:12px' }, eur0(g.tot) + '/anno'))))
         : el('div', { class: 'note' }, 'Nessuna spesa ricorrente trovata negli ultimi 12 mesi.')))
   ]);
 }
@@ -4772,7 +4782,7 @@ function anBudget() {
           el('div', { class: 'fila', style: 'justify-content:space-between;flex-wrap:nowrap' }, el('span', { class: 'voce__titolo', style: 'font-size:14.5px;font-weight:900' }, p),
             el('span', { style: 'font-size:14px;font-weight:900' + (oltre ? ';color:var(--rosso-testo)' : '') }, has ? Math.round(sp) + ' / ' + Math.round(b) + ' €' : eur0(sp))),
           has ? el('div', { class: 'barra barra--' + (perc > 100 ? 'rosso' : perc >= 80 ? 'giallo' : 'verde'), style: 'margin:7px 0 5px;height:10px' }, barraSpan(perc)) : null,
-          el('div', { class: 'fila', style: 'justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--muto)' },
+          el('div', { class: 'fila', style: 'justify-content:space-between;font-size:12px;font-weight:700;color:var(--muto)' },
             el('span', null, 'media 6 mesi ' + eur0(media6[p] || 0)), el('span', null, !has ? 'nessun budget' : oltre ? 'oltre di ' + eur0(sp - b) : 'restano ' + eur0(b - sp))),
           inp)));
     }),
