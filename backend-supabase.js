@@ -8,9 +8,22 @@
   const RECENT_N = 20;
   let sb = null;
 
-  function client() {
+  // 16/12/2026: la libreria (220 KB) non blocca più l'avvio: si carica quando serve la prima volta,
+  // o appena il browser è libero dopo il primo disegno (così al primo tocco è già pronta)
+  let libreria = null;
+  function caricaLibreria() {
+    if (window.supabase) return Promise.resolve();
+    return libreria || (libreria = new Promise((ok, ko) => {
+      const s = document.createElement('script'); s.src = 'vendor/supabase.umd.min.js';
+      s.onload = ok; s.onerror = () => { libreria = null; ko(new Error('Libreria Supabase non caricata')); };
+      document.head.appendChild(s);
+    }));
+  }
+  window.addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => caricaLibreria().catch(() => {})));
+  async function client() {
     if (sb) return sb;
-    if (!window.supabase) throw new Error('Libreria Supabase non caricata');
+    await caricaLibreria();
+    if (sb) return sb;
     const key = SB_KEY;
     sb = window.supabase.createClient(SB_URL, key, {
       auth: { persistSession: true, autoRefreshToken: true, storageKey: 'sb-finanze', storage: window.SB_STORAGE || localStorage }
@@ -22,7 +35,7 @@
 
   /* ---------------- accesso ---------------- */
   async function livello() {
-    const r = await client().auth.mfa.getAuthenticatorAssuranceLevel();
+    const r = await (await client()).auth.mfa.getAuthenticatorAssuranceLevel();
     if (r.error) return null;
     return r.data; // { currentLevel, nextLevel }
   }
@@ -67,7 +80,7 @@
         const l = await livello();
         if (!l || !l.currentLevel) return opz.crea ? passoCrea() : passo1();
         if (l.currentLevel === 'aal2') return chiudi();
-        const f = await q(client().auth.mfa.listFactors());
+        const f = await q((await client()).auth.mfa.listFactors());
         const totp = (f.totp || []).find(x => x.status === 'verified');
         return totp ? passoCodice(totp.id) : passoAttiva();
       }
@@ -87,8 +100,8 @@
         const crea = h('button', { class: 'btn ghost', type: 'button', on: { click: () => passoCrea(email.value) } }, 'Crea un account');
         const form = h('form', null, email, riga, entra, crea);
         form.addEventListener('submit', prova(entra, async () => {
-          const r = await client().auth.signInWithPassword({ email: email.value.trim(), password: pwd.value });
-          if (r.error && /confirm/i.test(r.error.message)) { await client().auth.resend({ type: 'signup', email: email.value.trim() }); return passoEmail(email.value.trim(), pwd.value); }
+          const r = await (await client()).auth.signInWithPassword({ email: email.value.trim(), password: pwd.value });
+          if (r.error && /confirm/i.test(r.error.message)) { await (await client()).auth.resend({ type: 'signup', email: email.value.trim() }); return passoEmail(email.value.trim(), pwd.value); }
           if (r.error) throw new Error(/invalid/i.test(r.error.message) ? 'Email o password non corrette' : r.error.message);
           await avanti();
         }));
@@ -105,7 +118,7 @@
         const form = h('form', null, h('label', null, 'Email', email), h('label', null, 'Scegli una password', riga), barra, testo, via);
         form.addEventListener('submit', prova(via, async () => {
           if (pwd.value.length < 12) throw new Error('La password deve avere almeno 12 caratteri');
-          const r = await client().auth.signUp({ email: email.value.trim(), password: pwd.value, options: { emailRedirectTo: location.href.split('#')[0].split('?')[0] } });
+          const r = await (await client()).auth.signUp({ email: email.value.trim(), password: pwd.value, options: { emailRedirectTo: location.href.split('#')[0].split('?')[0] } });
           if (r.error) throw new Error(/registered|exists/i.test(r.error.message) ? 'Questa email ha già un account: accedi' : r.error.message);
           if (r.data && r.data.session) return avanti(); // conferma email disattivata nel progetto
           passoEmail(email.value.trim(), pwd.value);
@@ -123,7 +136,7 @@
           const l = await livello().catch(() => null);
           if (l && l.currentLevel) return avanti();
           if (!pwd) return passo1();
-          const r = await client().auth.signInWithPassword({ email, password: pwd });
+          const r = await (await client()).auth.signInWithPassword({ email, password: pwd });
           if (r.error) throw new Error(/confirm/i.test(r.error.message) ? 'L\'email non risulta ancora confermata: apri il link nella mail' : r.error.message);
           await avanti();
         }));
@@ -131,7 +144,7 @@
         let attesa = 0;
         rimanda.addEventListener('click', prova(rimanda, async () => {
           if (Date.now() < attesa) throw new Error('Aspetta ancora ' + Math.ceil((attesa - Date.now()) / 1000) + ' secondi');
-          await q(client().auth.resend({ type: 'signup', email })); attesa = Date.now() + 60e3; msg.textContent = 'Mail rimandata.';
+          await q((await client()).auth.resend({ type: 'signup', email })); attesa = Date.now() + 60e3; msg.textContent = 'Mail rimandata.';
         }));
         schermo(2, 'Controlla la posta', nota('Ti abbiamo scritto a ', h('b', null, email), '. Apri il link "Confirm your mail": si apre Finanze e prosegui da lì, oppure torna qui e tocca il pulsante.'),
           h('div', { class: 'sb-due' }, h('a', { class: 'btn ghost', href: 'https://mail.google.com', target: '_blank', rel: 'noopener' }, 'Apri Gmail'),
@@ -149,10 +162,10 @@
 
       function passoCodice(fid) {
         const cod = campoCodice(), ok = h('button', { class: 'btn', type: 'submit' }, 'Verifica');
-        const esci = h('button', { class: 'btn ghost', type: 'button', on: { click: async () => { await client().auth.signOut(); passo1(); } } }, 'Cambia account');
+        const esci = h('button', { class: 'btn ghost', type: 'button', on: { click: async () => { await (await client()).auth.signOut(); passo1(); } } }, 'Cambia account');
         const form = h('form', null, cod, ok, esci);
         form.addEventListener('submit', prova(ok, async () => {
-          await q(client().auth.mfa.challengeAndVerify({ factorId: fid, code: cod.value.trim() }));
+          await q((await client()).auth.mfa.challengeAndVerify({ factorId: fid, code: cod.value.trim() }));
           await avanti();
         }));
         cod.addEventListener('input', () => { if (/^\d{6}$/.test(cod.value.trim())) form.requestSubmit(); });
@@ -162,13 +175,13 @@
 
       async function passoAttiva() {
         // fattori non verificati rimasti da un tentativo precedente: li tolgo
-        const f = await q(client().auth.mfa.listFactors());
-        for (const x of (f.all || []).filter(x => x.status !== 'verified')) await client().auth.mfa.unenroll({ factorId: x.id });
-        const r = await q(client().auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Finanze ' + Date.now(), issuer: 'Finanze' }));
+        const f = await q((await client()).auth.mfa.listFactors());
+        for (const x of (f.all || []).filter(x => x.status !== 'verified')) await (await client()).auth.mfa.unenroll({ factorId: x.id });
+        const r = await q((await client()).auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Finanze ' + Date.now(), issuer: 'Finanze' }));
         const cod = campoCodice(), ok = h('button', { class: 'btn', type: 'submit' }, 'Attiva');
         const form = h('form', null, cod, ok);
         form.addEventListener('submit', prova(ok, async () => {
-          await q(client().auth.mfa.challengeAndVerify({ factorId: r.id, code: cod.value.trim() }));
+          await q((await client()).auth.mfa.challengeAndVerify({ factorId: r.id, code: cod.value.trim() }));
           await avanti();
         }));
         cod.addEventListener('input', () => { if (/^\d{6}$/.test(cod.value.trim())) form.requestSubmit(); });
@@ -199,8 +212,8 @@
   async function basi(forza) {
     if (cache && !forza) return cache;
     const [conti, cat] = await Promise.all([
-      q(client().from('conti').select('id,nome,attivo').order('nome')),
-      q(client().from('categorie').select('id,nome,padre_id,tipo').order('nome'))
+      q((await client()).from('conti').select('id,nome,attivo').order('nome')),
+      q((await client()).from('categorie').select('id,nome,padre_id,tipo').order('nome'))
     ]);
     const byId = Object.fromEntries(cat.map(c => [c.id, c]));
     cache = {
@@ -224,7 +237,7 @@
   async function recenti(b) {
     const out = [];
     await Promise.all(b.conti.map(async c => {
-      const r = await q(client().from('movimenti').select('id,data,conto_id,importo,categoria_id,descrizione,extra')
+      const r = await q((await client()).from('movimenti').select('id,data,conto_id,importo,categoria_id,descrizione,extra')
         .eq('conto_id', c.id).order('creato_il', { ascending: false }).limit(RECENT_N));
       r.forEach(m => out.push(riga(b, m)));
     }));
@@ -248,7 +261,7 @@
   async function tuttiMov(col) {
     const out = [], pag = 1000;
     for (let da = 0; ; da += pag) {
-      const r = await q(client().from('movimenti').select(col).order('data').range(da, da + pag - 1));
+      const r = await q((await client()).from('movimenti').select(col).order('data').range(da, da + pag - 1));
       out.push(...r); if (r.length < pag) return out;
     }
   }
@@ -280,14 +293,14 @@
     return btoa(String.fromCharCode(...h)).replace(/\+/g, '-').replace(/\//g, '_').slice(0, 22);
   }
   async function banca(corpo) {
-    const r = await client().functions.invoke('banca', { body: corpo });
+    const r = await (await client()).functions.invoke('banca', { body: corpo });
     if (r.error) { let m = r.error.message; try { m = (await r.error.context.json()).error || m; } catch (e) { /* risposta non JSON */ } throw new Error(m); }
     if (!r.data.ok) throw new Error(r.data.error || 'Errore');
     return r.data;
   }
   const r4 = n => Math.round((Number(n) || 0) * 10000) / 10000;
   async function transazioni() {
-    const r = await q(client().from('transazioni_titoli').select('id,data,tipo,qta,prezzo,commissioni,intermedio,titoli(isin,nome,simbolo,tipologia,area,settore,mercato,valuta)').order('data'));
+    const r = await q((await client()).from('transazioni_titoli').select('id,data,tipo,qta,prezzo,commissioni,intermedio,titoli(isin,nome,simbolo,tipologia,area,settore,mercato,valuta)').order('data'));
     return r.map((x, i) => { const t = x.titoli || {}; return { row: i + 2, id: x.id, isin: t.isin, nome: t.nome, simbolo: t.simbolo || '', tipologia: t.tipologia || '',
       area: t.area || '', settore: t.settore || '', tipo: x.tipo, intermedio: x.intermedio || '', mercato: t.mercato || '', valuta: t.valuta || '',
       data: x.data, qta: Number(x.qta), prezzo: Number(x.prezzo), valore: r2(x.qta * x.prezzo), commissioni: Number(x.commissioni) }; });
@@ -295,7 +308,7 @@
   async function prezzi() { // { titolo_id: [[data, prezzo], ...] } in ordine di data
     const out = {};
     for (let da = 0; ; da += 1000) {
-      const r = await q(client().from('prezzi_titoli').select('titolo_id,data,prezzo').order('data').range(da, da + 999));
+      const r = await q((await client()).from('prezzi_titoli').select('titolo_id,data,prezzo').order('data').range(da, da + 999));
       r.forEach(p => (out[p.titolo_id] = out[p.titolo_id] || []).push([p.data, r4(p.prezzo)]));
       if (r.length < 1000) return out;
     }
@@ -314,8 +327,8 @@
     async init() {
       let b = await basi(true);
       // 11/12/2026: account nuovo senza categorie: si parte da un elenco di base (modificabile da Profilo › Categorie)
-      if (!b.cat.length) { await q(client().rpc('crea_categorie_base')); b = await basi(true); }
-      const tutti = await q(client().from('movimenti').select('conto_id,categoria_id,importo,descrizione,creato_il')
+      if (!b.cat.length) { await q((await client()).rpc('crea_categorie_base')); b = await basi(true); }
+      const tutti = await q((await client()).from('movimenti').select('conto_id,categoria_id,importo,descrizione,creato_il')
         .order('creato_il', { ascending: false }).limit(5000));
       const useCat = {}, useConto = {}, sugg = {};
       tutti.forEach((m, i) => {
@@ -336,7 +349,7 @@
       const conti = b.conti.filter(c => c.attivo).map(c => c.nome).sort((x, y) => (useConto[y] || 0) - (useConto[x] || 0));
       const suggestions = Object.values(sugg).sort((x, y) => y.n - x.n || y.i - x.i).slice(0, 400)
         .map(o => ({ d: o.d, c: o.c, g: o.g, s: o.s, n: o.n }));
-      const reg = await q(client().from('regole_categorie').select('chiave,categoria_id,utilizzi').order('utilizzi', { ascending: false }).limit(600));
+      const reg = await q((await client()).from('regole_categorie').select('chiave,categoria_id,utilizzi').order('utilizzi', { ascending: false }).limit(600));
       const regole = reg.filter(r => b.byId[r.categoria_id]).map(r => [r.chiave, b.byId[r.categoria_id].nome, r.utilizzi]);
       return { conti, categorie, frequenti, suggestions, regole, recent: await recenti(b) };
     },
@@ -344,9 +357,9 @@
     async add(x) {
       const b = await basi(), riga = payload(b, x.data || {});
       if (x.cid) riga.impronta = 'cid:' + String(x.cid).slice(0, 60);
-      const r = await client().from('movimenti').insert(riga).select('id').single();
+      const r = await (await client()).from('movimenti').insert(riga).select('id').single();
       if (r.error && r.error.code === '23505' && riga.impronta) { // già arrivata (coda offline)
-        const g = await q(client().from('movimenti').select('id').eq('impronta', riga.impronta).single());
+        const g = await q((await client()).from('movimenti').select('id').eq('impronta', riga.impronta).single());
         return { id: g.id, duplicato: true, recent: await recenti(b) };
       }
       if (r.error) err(r.error);
@@ -354,21 +367,21 @@
     },
 
     async update(x) {
-      const b = await basi(), r = await q(client().from('movimenti').update(payload(b, x.data || {})).eq('id', x.id).select('id'));
+      const b = await basi(), r = await q((await client()).from('movimenti').update(payload(b, x.data || {})).eq('id', x.id).select('id'));
       if (!r.length) throw new Error('Operazione non trovata: forse è stata eliminata');
       return { id: x.id, recent: await recenti(b) };
     },
 
     async delete(x) {
-      const b = await basi(), r = await q(client().from('movimenti').delete().eq('id', x.id).select('id'));
+      const b = await basi(), r = await q((await client()).from('movimenti').delete().eq('id', x.id).select('id'));
       return { recent: await recenti(b), giaEliminata: !r.length, im02Rimossi: 0 };
     },
 
     async stats() {
       const b = await basi(true);
       const [m, p] = await Promise.all([
-        q(client().from('v_mensile').select('mese,padre_id,categoria_id,entrate,uscite,n').limit(100000)),
-        q(client().from('patrimonio_mensile').select('mese,voce,valore').order('mese').limit(100000))
+        q((await client()).from('v_mensile').select('mese,padre_id,categoria_id,entrate,uscite,n').limit(100000)),
+        q((await client()).from('patrimonio_mensile').select('mese,voce,valore').order('mese').limit(100000))
       ]);
       const aggregati = m.map(r => [Number(r.mese.slice(0, 4)), Number(r.mese.slice(5, 7)),
         (b.byId[r.padre_id] || {}).nome || '—', (b.byId[r.categoria_id] || {}).nome || '—',
@@ -388,7 +401,7 @@
       const b = await basi();
       const padre_id = x.tipo === 'figlio' ? x.idPadre : null;
       if (x.tipo === 'figlio' && !b.byId[padre_id]) throw new Error('Categoria padre non trovata');
-      const r = await q(client().from('categorie').insert({ nome, padre_id, tipo: x.tipoMov || 'uscita' }).select('id').single());
+      const r = await q((await client()).from('categorie').insert({ nome, padre_id, tipo: x.tipoMov || 'uscita' }).select('id').single());
       cache = null;
       return { tipo: x.tipo, id: r.id, nome };
     },
@@ -401,7 +414,7 @@
       if (iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban)) throw new Error('IBAN non valido');
       const saldo = Math.round(Number(String(x.saldo || '0').replace(/\./g, '').replace(',', '.')) * 100) / 100;
       if (!isFinite(saldo)) throw new Error('Saldo iniziale non valido');
-      const { error } = await client().from('conti').insert({ nome, iban: iban || null, tipo: String(x.descrizione || '').trim().slice(0, 100) || 'conto', saldo_iniziale: saldo });
+      const { error } = await (await client()).from('conti').insert({ nome, iban: iban || null, tipo: String(x.descrizione || '').trim().slice(0, 100) || 'conto', saldo_iniziale: saldo });
       if (error) throw new Error(/duplicate|unique/i.test(error.message) ? 'Hai già un conto con questo nome' : error.message);
       cache = null;
       return { ok: true };
@@ -413,7 +426,7 @@
       const op = {};
       m.forEach(r => { const o = op[r.conto_id] || (op[r.conto_id] = { n: 0, prima: r.data, ultima: r.data, imp: 0 });
         o.n++; if (r.data < o.prima) o.prima = r.data; if (r.data > o.ultima) o.ultima = r.data; if (r.origine !== 'app') o.imp++; });
-      const det = await q(client().from('conti').select('id,nome,iban,tipo'));
+      const det = await q((await client()).from('conti').select('id,nome,iban,tipo'));
       return {
         conti: det.map(c => { const o = op[c.id]; return {
           id: c.id, iban: c.iban || '', nome: c.nome, descrizione: c.tipo || '', lastUpdate: o ? o.ultima : null, lastUpdateRaw: '',
@@ -425,7 +438,7 @@
 
     async categorie() {
       let b0 = await basi(true);
-      if (!b0.cat.length) await q(client().rpc('crea_categorie_base')); // anche se la pagina Categorie si apre prima della Home
+      if (!b0.cat.length) await q((await client()).rpc('crea_categorie_base')); // anche se la pagina Categorie si apre prima della Home
       const b = await basi(true), m = await tuttiMov('data,categoria_id,importo'), uso = {};
       m.forEach(r => { const f = (b.byId[r.categoria_id] || {}).nome; if (!f) return;
         const o = uso[f] || (uso[f] = { figlio: f, n: 0, entrate: 0, uscite: 0, ultima: '' });
@@ -451,7 +464,7 @@
       const ops = m.map(r => { const f = b.byId[r.categoria_id], p = f && b.byId[f.padre_id];
         return [r.data, b.contoNome[r.conto_id] || '', Number(r.importo), f ? f.nome : '', p ? p.nome : '', r.descrizione || '', r.id, r.extra || '']; });
       const imp = { saldo_iniziale: {}, budget: {}, fissa: {}, ignora: {} };
-      (await q(client().from('impostazioni_analisi').select('tipo,chiave,valore'))).forEach(r => { if (imp[r.tipo]) imp[r.tipo][r.chiave] = Number(r.valore); });
+      (await q((await client()).from('impostazioni_analisi').select('tipo,chiave,valore'))).forEach(r => { if (imp[r.tipo]) imp[r.tipo][r.chiave] = Number(r.valore); });
       return { ops, scartate: [], conti: b.conti.map(c => c.nome), impostazioni: imp, oggi: oggi() };
     },
 
@@ -461,8 +474,8 @@
       if (!chiave) throw new Error('Chiave mancante');
       const vuoto = x.valore === '' || x.valore == null, valore = vuoto ? null : Number(x.valore);
       if (!vuoto && !isFinite(valore)) throw new Error('Valore non valido');
-      if (vuoto) await q(client().from('impostazioni_analisi').delete().match({ tipo, chiave }));
-      else await q(client().from('impostazioni_analisi').upsert({ tipo, chiave, valore }));
+      if (vuoto) await q((await client()).from('impostazioni_analisi').delete().match({ tipo, chiave }));
+      else await q((await client()).from('impostazioni_analisi').upsert({ tipo, chiave, valore }));
       return { tipo, chiave, valore };
     },
 
@@ -478,7 +491,7 @@
       const righe = (x.righe || []).slice(0, 50);
       if (!righe.length) throw new Error('Nessuna transazione da inserire');
       const testo = (v, campo, max) => { const t = String(v || '').trim(); if (!t) throw new Error('Campo obbligatorio mancante: ' + campo); return t.slice(0, max || 120); };
-      const tit = await q(client().from('titoli').select('id,isin'));
+      const tit = await q((await client()).from('titoli').select('id,isin'));
       const idDi = Object.fromEntries(tit.map(t => [t.isin, t.id]));
       for (const r of righe) {
         const isin = testo(r.isin, 'ISIN', 12).toUpperCase();
@@ -488,18 +501,18 @@
         if (!(Number(r.prezzo) > 0)) throw new Error('Prezzo unitario non valido');
         const anag = { isin, nome: testo(r.nome, 'Nome'), simbolo: testo(r.simbolo, 'Simbolo', 30), tipologia: testo(r.tipologia, 'Tipologia', 40),
           area: r.area || null, settore: r.settore || null, mercato: r.mercato || null, valuta: r.valuta || 'EUR' };
-        if (!idDi[isin]) idDi[isin] = (await q(client().from('titoli').insert(anag).select('id').single())).id;
-        else await q(client().from('titoli').update(anag).eq('id', idDi[isin]));
+        if (!idDi[isin]) idDi[isin] = (await q((await client()).from('titoli').insert(anag).select('id').single())).id;
+        else await q((await client()).from('titoli').update(anag).eq('id', idDi[isin]));
         r._riga = { titolo_id: idDi[isin], data: r.data, tipo: testo(r.tipo, 'Tipo operazione', 40), qta: Number(r.qta), prezzo: Number(r.prezzo),
           commissioni: r.commissioni === '' || r.commissioni == null ? 0 : Number(r.commissioni), intermedio: r.intermedio || null };
       }
-      const ins = await q(client().from('transazioni_titoli').insert(righe.map(r => r._riga)).select('id'));
+      const ins = await q((await client()).from('transazioni_titoli').insert(righe.map(r => r._riga)).select('id'));
       return { inserite: ins.length, ids: ins.map(r => r.id), transazioni: await transazioni() };
     },
 
     async stockPrezzi() {
-      const agg = await client().functions.invoke('prezzi-titoli'); // aggiorna i prezzi di oggi (se la rete di Yahoo risponde)
-      const [tr, tit, pr] = await Promise.all([transazioni(), q(client().from('titoli').select('*')), prezzi()]);
+      const agg = await (await client()).functions.invoke('prezzi-titoli'); // aggiorna i prezzi di oggi (se la rete di Yahoo risponde)
+      const [tr, tit, pr] = await Promise.all([transazioni(), q((await client()).from('titoli').select('*')), prezzi()]);
       const pos = posizioni(tr);
       let ultimaSync = null;
       const titoli = tit.map(t => {
@@ -514,7 +527,7 @@
     },
 
     async rendimento() {
-      const [tr, tit, pr] = await Promise.all([transazioni(), q(client().from('titoli').select('*')), prezzi()]);
+      const [tr, tit, pr] = await Promise.all([transazioni(), q((await client()).from('titoli').select('*')), prezzi()]);
       const titoli = {}, storico = {};
       tit.forEach(t => {
         const s = pr[t.id] || [];
@@ -536,15 +549,15 @@
     bancaCollega: (x) => banca({ azione: 'collega', banca: x.banca }),
     bancaScollega: (x) => banca({ azione: 'scollega', banca: x.banca }),
     bancaSincronizza: () => banca({ azione: 'sincronizza' }),
-    async bancaAnnulla(x) { await q(client().rpc('annulla_automatico', { id_banca: x.id })); return banca({ azione: 'stato' }); },
+    async bancaAnnulla(x) { await q((await client()).rpc('annulla_automatico', { id_banca: x.id })); return banca({ azione: 'stato' }); },
     async bancaDaRivedere(x) {
       const b = await basi(), id = b.contoId[x.conto];
-      const r = id ? await q(client().from('movimenti_banca').select('id,data,importo,nome,descrizione,tipologia')
+      const r = id ? await q((await client()).from('movimenti_banca').select('id,data,importo,nome,descrizione,tipologia')
         .eq('conto_id', id).eq('stato', 'da_rivedere').order('data').limit(1000)) : [];
       return { conto: x.conto, righe: r.map(m => ({ data: m.data, importo: Number(m.importo), nome: m.nome || '', descrizione: m.descrizione || '', tipologia: m.tipologia || '', bancaRif: m.id })) };
     },
 
-    async logoutTutti() { await client().auth.signOut({ scope: 'global' }); return {}; },
+    async logoutTutti() { await (await client()).auth.signOut({ scope: 'global' }); return {}; },
 
     async importPreview(x) {
       const righe = (x.righe || []).slice(0, 1000);
@@ -556,7 +569,7 @@
         conto = { nome: x.conto, fonte: 'banca', come: 'collegamento con la banca' };
       } else {
         const iban = String(x.iban || '').replace(/\s/g, '').toUpperCase();
-        const det = await q(client().from('conti').select('nome,iban'));
+        const det = await q((await client()).from('conti').select('nome,iban'));
         let hit = iban && det.find(c => String(c.iban || '').replace(/\s/g, '').toUpperCase() === iban), come = 'IBAN ' + iban;
         if (!hit) { hit = det.find(c => /hype/i.test(c.nome)); come = iban ? 'IBAN non trovato, uso il conto predefinito' : 'conto predefinito'; }
         if (!hit) throw new Error('IBAN non presente nei conti: aggiungilo al conto giusto');
@@ -565,7 +578,7 @@
       const padreDi = {};
       b.cat.filter(c => c.padre_id).forEach(f => { padreDi[f.nome] = (b.byId[f.padre_id] || {}).nome; });
       const regole = {};
-      (await q(client().from('regole_categorie').select('chiave,categoria_id'))).forEach(r => { const f = b.byId[r.categoria_id]; if (f) regole[r.chiave] = f.nome; });
+      (await q((await client()).from('regole_categorie').select('chiave,categoria_id'))).forEach(r => { const f = b.byId[r.categoria_id]; if (f) regole[r.chiave] = f.nome; });
       const storia = await tuttiMov('data,conto_id,importo,categoria_id,descrizione,impronta');
       const importati = {}, stessi = {}, storico = [];
       storia.forEach(m => {
@@ -603,7 +616,7 @@
       const senza = out.map((o, k) => o.figlio ? -1 : k).filter(k => k >= 0);
       if (senza.length) {
         try {
-          const cl = await q(client().rpc('suggerisci_categorie', { testi: senza.map(k => [righe[k].nome, righe[k].descrizione].filter(Boolean).join(' ')) }));
+          const cl = await q((await client()).rpc('suggerisci_categorie', { testi: senza.map(k => [righe[k].nome, righe[k].descrizione].filter(Boolean).join(' ')) }));
           cl.forEach(c => { const o = out[senza[c.i - 1]], f = b.byId[c.categoria_id];
             if (o && f && Number(c.probabilita) >= 0.6) { o.figlio = f.nome; o.padre = padreDi[f.nome]; o.fonte = 'classificatore ' + Math.round(c.probabilita * 100) + '%'; } });
         } catch (e) { /* senza classificatore restano da scegliere a mano */ }
@@ -617,14 +630,14 @@
         payload(b, { data: o.data, importo: o.importo, conto: x.conto, categoria: o.figlio, descrizione: o.descrizione, extra: o.extra }),
         { impronta: o.hash || null }));
       if (!righe.length && !x.banca) throw new Error('Nessun movimento da importare');
-      const r = righe.length ? (await q(client().rpc('importa_movimenti', { righe })))[0] : { inseriti: 0, doppioni: 0 };
-      if (x.banca && (x.bancaVisti || []).length) await q(client().rpc('segna_movimenti_banca', { ids: x.bancaVisti }));
+      const r = righe.length ? (await q((await client()).rpc('importa_movimenti', { righe })))[0] : { inseriti: 0, doppioni: 0 };
+      if (x.banca && (x.bancaVisti || []).length) await q((await client()).rpc('segna_movimenti_banca', { ids: x.bancaVisti }));
       // regole apprese (come IM01): chiave dell'esercente -> ultima categoria scelta
       const reg = {};
       (x.righe || []).forEach(o => { if (o.chiave && b.figlioId[o.figlio]) reg[o.chiave] = b.figlioId[o.figlio]; });
-      const prima = new Set((await q(client().from('regole_categorie').select('chiave'))).map(z => z.chiave));
+      const prima = new Set((await q((await client()).from('regole_categorie').select('chiave'))).map(z => z.chiave));
       const nuove = Object.entries(reg).map(([chiave, categoria_id]) => ({ chiave, categoria_id }));
-      if (nuove.length) await q(client().rpc('impara_regole', { regole: nuove })); // utilizzi + 1 se la categoria è la stessa
+      if (nuove.length) await q((await client()).rpc('impara_regole', { regole: nuove })); // utilizzi + 1 se la categoria è la stessa
       return { importate: r.inseriti, saltate: r.doppioni, regoleNuove: nuove.filter(z => !prima.has(z.chiave)).length, recent: await recenti(b) };
     }
   };
@@ -644,15 +657,15 @@
 
   // 11/12/2026: dati dell'account per Impostazioni › Accesso
   async function info() {
-    const u = (await client().auth.getUser()).data.user, l = await livello();
-    const f = u ? await q(client().auth.mfa.listFactors()) : { totp: [] };
+    const u = (await (await client()).auth.getUser()).data.user, l = await livello();
+    const f = u ? await q((await client()).auth.mfa.listFactors()) : { totp: [] };
     return { email: u && u.email, creato: u && u.created_at, ultimoAccesso: u && u.last_sign_in_at,
       livello: l && l.currentLevel, totp: (f.totp || []).filter(x => x.status === 'verified').length };
   }
   async function cambiaPassword(pwd) {
     if (String(pwd || '').length < 12) throw new Error('La password deve avere almeno 12 caratteri');
-    await q(client().auth.updateUser({ password: pwd }));
+    await q((await client()).auth.updateUser({ password: pwd }));
   }
 
-  window.SB = { info, cambiaPassword, accedi, risposta, esci: () => client().auth.signOut() };
+  window.SB = { info, cambiaPassword, accedi, risposta, esci: async () => (await client()).auth.signOut() };
 })();

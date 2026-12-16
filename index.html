@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="styles.css?v=43">
 <!-- 09/12/2026: design system "scuro caldo" (ds/) e il suo adattamento alle viste esistenti -->
 <link rel="stylesheet" href="ds/ds.css?v=5">
-<link rel="stylesheet" href="ds/app.css?v=42">
+<link rel="stylesheet" href="ds/app.css?v=43">
 <link rel="stylesheet" href="ds/moto.css?v=3">
 <link rel="stylesheet" href="ds/palette.css?v=2">
 </head>
@@ -146,7 +146,7 @@
     <div class="drawer-backdrop" id="drawerBackdrop"></div>
     <aside class="drawer-panel" role="dialog" aria-label="Menu">
       <div class="drawer-head">
-        <img src="icons/icon-192.png" alt="" width="36" height="36">
+        <img src="icons/icon-192.png" alt="" width="36" height="36" loading="lazy" decoding="async">
         <div><b>Finanze</b><small>Strumenti</small></div>
       </div>
       <button class="drawer-item" data-view="cerca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Ricerca<small>Cerca tra tutte le operazioni</small></span></button>
@@ -532,8 +532,7 @@
 
 <script src="ds/icone.js?v=2"></script>
 <script src="demo.js?v=2"></script>
-<script src="vendor/supabase.umd.min.js"></script>
-<script src="backend-supabase.js?v=18"></script>
+<script src="backend-supabase.js?v=19"></script>
 <script src="onboarding.js?v=1"></script>
 <script src="app.js?v=93"></script>
 </body>

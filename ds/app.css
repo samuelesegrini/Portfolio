@@ -573,3 +573,4 @@ body:has(#setup:not(.hidden)) .prova-barra,body:has(#lock:not(.hidden)) .prova-b
 /* righe che scorrono di lato (filtri, chip): col mouse serve la barra, sennò non c'è modo di scorrerle */
 @media (hover:hover) and (pointer:fine){.fila--scorre,.chips.scroll{scrollbar-width:auto;scrollbar-color:var(--muto) transparent}}
 .tbl-wrap:focus-visible{outline:3px solid var(--blu);outline-offset:2px} /* 16/12/2026: le tabelle larghe si scorrono anche da tastiera */
+.cerca:focus-within{box-shadow:0 0 0 2px var(--verde)} /* 16/12/2026: si vede quando la ricerca ha il cursore (l'input dentro non ha bordo) */
