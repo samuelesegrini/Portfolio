@@ -14,7 +14,7 @@
   --arancio:#E8833A;--arancio-scuro:#B5621F;--arancio-inchiostro:#2A1608;--arancio-tenue:#4A3020;--arancio-testo:#F3A86B;
   --rosso:#E25B4A;--rosso-scuro:#A83A2C;--rosso-tenue:#4A2622;--rosso-testo:#F3A08F;
   --blu:#5AA6E8;--blu-bordo:#3A78B8;--blu-inchiostro:#0E2236;--blu-tenue:#1F3A52;--blu-testo:#5AA6E8;
-  --teal:#26A88A;--teal-scuro:#1B7D66;--teal-tenue:#1B3D35;--teal-testo:#29B796;
+  --teal:#26A88A;--teal-scuro:#1B7D66;--teal-tenue:#1B3D35;--teal-testo:#29B796;--teal-inchiostro:#0B2620;
   --viola:#A78BFA;--viola-bordo:#6E55C2;--viola-inchiostro:#1E1640;--viola-chiaro:#C4B0FF;
   /* dentro le icone: i "buchi" e i dettagli chiari */
   --ico-buco:#262522;--ico-dettaglio:#F4F3F0;--ico-solo:#F4F3F0;
@@ -22,18 +22,19 @@
   --arancio-chiaro:#F3A86B;--rosso-chiaro:#F3A08F;--ico-scuro:#1E1D1B;--pomello:#F4F3F0;--schede-fondo:#1E1D1B;--schede-ombra:none;--avviso-tasto:#262522;--avviso-tasto-testo:#F2C14E;--avatar-testo:#262522;
 }
 /* ---------- Token: tema chiaro ---------- */
-/* 16/12/2026: testi grigi e colorati un po' più scuri per arrivare al contrasto 4,5:1 (WCAG AA) su fondo, incavo e tessere */
+/* 16/12/2026: testi grigi e colorati un po' più scuri per arrivare al contrasto 4,5:1 (WCAG AA) su fondo, incavo e tessere;
+   anche i colori pieni dei pulsanti sono più scuri, così il testo bianco sopra arriva a 4,5:1 */
 [data-tema="chiaro"],[data-theme="light"]{
   color-scheme:light;
   --fondo:#F7F5F0;--tessera:#FFFFFF;--bordo:#E2DDD3;--incavo:#F1EEE8;--traccia:#E8E3DA;--spento:#BDB6AA;
   --testo:#2A2824;--muto:#6F6A61;--muto-2:#8F897F;--nota:#4A463F;--fonte:#6F6A61;--su-chiaro:#2A2824;
-  --verde:#5E9E34;--verde-bordo:#467A24;--verde-inchiostro:#FFFFFF;--verde-tenue:#E3EFD6;--verde-testo:#427422;
+  --verde:#4E822B;--verde-bordo:#365E1C;--verde-inchiostro:#FFFFFF;--verde-tenue:#E3EFD6;--verde-testo:#427422;
   --giallo:#E8A92A;--giallo-scuro:#B07F14;--giallo-inchiostro:#3A2E08;--giallo-tenue:#FBEFCF;--giallo-testo:#8A640D;
-  --arancio:#DE6C1E;--arancio-scuro:#A9520F;--arancio-inchiostro:#FFFFFF;--arancio-tenue:#FBE3D2;--arancio-testo:#A95116;
+  --arancio:#BA5A19;--arancio-scuro:#83400C;--arancio-inchiostro:#FFFFFF;--arancio-tenue:#FBE3D2;--arancio-testo:#A95116;
   --rosso:#D8432F;--rosso-scuro:#A83A2C;--rosso-tenue:#FADBD5;--rosso-testo:#AF3C29;
-  --blu:#3586D1;--blu-bordo:#2A6CB0;--blu-inchiostro:#FFFFFF;--blu-tenue:#DCEAF7;--blu-testo:#2A6CB0;
-  --teal:#1A937A;--teal-scuro:#14735F;--teal-tenue:#D5EEE7;--teal-testo:#14735F;
-  --viola:#8463EA;--viola-bordo:#6A4CD0;--viola-inchiostro:#FFFFFF;--viola-chiaro:#A58BF5;
+  --blu:#2C79C0;--blu-bordo:#255F9B;--blu-inchiostro:#FFFFFF;--blu-tenue:#DCEAF7;--blu-testo:#255F9B;
+  --teal:#17836D;--teal-scuro:#116352;--teal-tenue:#D5EEE7;--teal-testo:#116352;--teal-inchiostro:#FFFFFF;
+  --viola:#7F5CE9;--viola-bordo:#6546CE;--viola-inchiostro:#FFFFFF;--viola-chiaro:#A58BF5;
   --ico-buco:#FFFFFF;--ico-dettaglio:#FFFFFF;--ico-solo:#E4DED3;
   --avviso-fondo:#2A2824;--avviso-testo:#FFFFFF;--avviso-bordo:#151413;
   --arancio-chiaro:#E98B47;--rosso-chiaro:#E8735F;--ico-scuro:#3A3733;--pomello:#FFFFFF;--schede-fondo:#FFFFFF;--schede-ombra:0 -1px 0 #E2DDD3;--avviso-tasto:#FFFFFF;--avviso-tasto-testo:#B07F14;--avatar-testo:#FFFFFF;
@@ -43,13 +44,13 @@
     color-scheme:light;
     --fondo:#F7F5F0;--tessera:#FFFFFF;--bordo:#E2DDD3;--incavo:#F1EEE8;--traccia:#E8E3DA;--spento:#BDB6AA;
     --testo:#2A2824;--muto:#6F6A61;--muto-2:#8F897F;--nota:#4A463F;--fonte:#6F6A61;--su-chiaro:#2A2824;
-    --verde:#5E9E34;--verde-bordo:#467A24;--verde-inchiostro:#FFFFFF;--verde-tenue:#E3EFD6;--verde-testo:#427422;
+    --verde:#4E822B;--verde-bordo:#365E1C;--verde-inchiostro:#FFFFFF;--verde-tenue:#E3EFD6;--verde-testo:#427422;
     --giallo:#E8A92A;--giallo-scuro:#B07F14;--giallo-inchiostro:#3A2E08;--giallo-tenue:#FBEFCF;--giallo-testo:#8A640D;
-    --arancio:#DE6C1E;--arancio-scuro:#A9520F;--arancio-inchiostro:#FFFFFF;--arancio-tenue:#FBE3D2;--arancio-testo:#A95116;
+    --arancio:#BA5A19;--arancio-scuro:#83400C;--arancio-inchiostro:#FFFFFF;--arancio-tenue:#FBE3D2;--arancio-testo:#A95116;
     --rosso:#D8432F;--rosso-scuro:#A83A2C;--rosso-tenue:#FADBD5;--rosso-testo:#AF3C29;
-    --blu:#3586D1;--blu-bordo:#2A6CB0;--blu-inchiostro:#FFFFFF;--blu-tenue:#DCEAF7;--blu-testo:#2A6CB0;
-    --teal:#1A937A;--teal-scuro:#14735F;--teal-tenue:#D5EEE7;--teal-testo:#14735F;
-    --viola:#8463EA;--viola-bordo:#6A4CD0;--viola-inchiostro:#FFFFFF;--viola-chiaro:#A58BF5;
+    --blu:#2C79C0;--blu-bordo:#255F9B;--blu-inchiostro:#FFFFFF;--blu-tenue:#DCEAF7;--blu-testo:#255F9B;
+    --teal:#17836D;--teal-scuro:#116352;--teal-tenue:#D5EEE7;--teal-testo:#116352;--teal-inchiostro:#FFFFFF;
+    --viola:#7F5CE9;--viola-bordo:#6546CE;--viola-inchiostro:#FFFFFF;--viola-chiaro:#A58BF5;
     --ico-buco:#FFFFFF;--ico-dettaglio:#FFFFFF;--ico-solo:#E4DED3;
     --avviso-fondo:#2A2824;--avviso-testo:#FFFFFF;--avviso-bordo:#151413;
     --arancio-chiaro:#E98B47;--rosso-chiaro:#E8735F;--ico-scuro:#3A3733;--pomello:#FFFFFF;--schede-fondo:#FFFFFF;--schede-ombra:0 -1px 0 #E2DDD3;--avviso-tasto:#FFFFFF;--avviso-tasto-testo:#B07F14;--avatar-testo:#FFFFFF;

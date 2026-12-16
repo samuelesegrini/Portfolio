@@ -364,8 +364,8 @@ body.senza-barra{padding-bottom:0}
 }
 /* Contrasto (09/12/2026, analisi): testi su verde e teal con inchiostro scuro, link e badge col verde da testo */
 .distintivo:not([class*="distintivo--"]){color:var(--verde-inchiostro)}
-.distintivo--teal{color:#0B2620}
-.segmenti--teal button[aria-pressed="true"]{color:#0B2620}
+.distintivo--teal{color:var(--teal-inchiostro)}
+.segmenti--teal button[aria-pressed="true"]{color:var(--teal-inchiostro)}
 .link,.badge.solo{color:var(--verde-testo)}
 .badge.solo{border-color:var(--verde-testo)}
 /* Desktop (09/12/2026, analisi): tutte le pagine nella stessa colonna centrale della barra in basso */

@@ -5769,12 +5769,12 @@ function renderCerca() {
 /* 10/12/2026: palette di colori (Profilo › Aspetto). I valori stanno in ds/palette.css; qui solo nome e
    campioni per la tabella (fondo, tessera, colore principale) nel tema scuro e nel chiaro. */
 const PALETTE = {
-  'scuro-caldo': { nome: 'Scuro caldo', scuro: ['#262522', '#312F2C', '#7FBA4E'], chiaro: ['#F7F5F0', '#FFFFFF', '#5E9E34'] },
-  ardesia: { nome: 'Ardesia', scuro: ['#1E2329', '#283039', '#5AA6E8'], chiaro: ['#F3F5F8', '#FFFFFF', '#3586D1'] },
-  bosco: { nome: 'Bosco', scuro: ['#1F2520', '#29302A', '#26A88A'], chiaro: ['#F3F6F1', '#FFFFFF', '#1A937A'] },
-  prugna: { nome: 'Prugna', scuro: ['#25212B', '#302B37', '#A78BFA'], chiaro: ['#F6F4F8', '#FFFFFF', '#8463EA'] },
-  terracotta: { nome: 'Terracotta', scuro: ['#262522', '#312F2C', '#E8833A'], chiaro: ['#F7F5F0', '#FFFFFF', '#DE6C1E'] },
-  mezzanotte: { nome: 'Mezzanotte', scuro: ['#121212', '#1E1E1E', '#7FBA4E'], chiaro: ['#F7F5F0', '#FFFFFF', '#5E9E34'] }
+  'scuro-caldo': { nome: 'Scuro caldo', scuro: ['#262522', '#312F2C', '#7FBA4E'], chiaro: ['#F7F5F0', '#FFFFFF', '#4E822B'] },
+  ardesia: { nome: 'Ardesia', scuro: ['#1E2329', '#283039', '#5AA6E8'], chiaro: ['#F3F5F8', '#FFFFFF', '#2C79C0'] },
+  bosco: { nome: 'Bosco', scuro: ['#1F2520', '#29302A', '#26A88A'], chiaro: ['#F3F6F1', '#FFFFFF', '#17836D'] },
+  prugna: { nome: 'Prugna', scuro: ['#25212B', '#302B37', '#A78BFA'], chiaro: ['#F6F4F8', '#FFFFFF', '#7F5CE9'] },
+  terracotta: { nome: 'Terracotta', scuro: ['#262522', '#312F2C', '#E8833A'], chiaro: ['#F7F5F0', '#FFFFFF', '#BA5A19'] },
+  mezzanotte: { nome: 'Mezzanotte', scuro: ['#121212', '#1E1E1E', '#7FBA4E'], chiaro: ['#F7F5F0', '#FFFFFF', '#4E822B'] }
 };
 function applyPalette(p, salva) {
   if (!PALETTE[p]) p = 'scuro-caldo';
