@@ -206,7 +206,7 @@ body.senza-barra{padding-bottom:0}
 .carta__op{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:var(--incavo)}
 .carta-tasti{flex-wrap:nowrap;gap:10px}
 .carta-tasto{flex:1;height:64px;border:0;border-radius:18px;font-family:inherit;font-size:14px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
-.carta-tasto--rosso{background:var(--rosso);box-shadow:0 5px 0 var(--rosso-scuro);color:#fff}
+.carta-tasto--rosso{background:color-mix(in oklab,var(--rosso) 70%,#000);box-shadow:0 5px 0 var(--rosso-scuro);color:#fff} /* 16/12/2026: rosso più profondo, il testo bianco arriva a 4,5:1 */
 .carta-tasto--blu{background:var(--blu);box-shadow:0 5px 0 var(--blu-bordo);color:var(--blu-inchiostro)}
 .carta-tasto--verde{background:var(--verde);box-shadow:0 5px 0 var(--verde-bordo);color:var(--verde-inchiostro)}
 .carta-tasto:active{transform:translateY(3px)}
@@ -572,3 +572,4 @@ body:has(#setup:not(.hidden)) .prova-barra,body:has(#lock:not(.hidden)) .prova-b
 .mov-lista--dopo{content-visibility:auto;contain-intrinsic-size:auto calc(var(--righe,4) * 60px)}
 /* righe che scorrono di lato (filtri, chip): col mouse serve la barra, sennò non c'è modo di scorrerle */
 @media (hover:hover) and (pointer:fine){.fila--scorre,.chips.scroll{scrollbar-width:auto;scrollbar-color:var(--muto) transparent}}
+.tbl-wrap:focus-visible{outline:3px solid var(--blu);outline-offset:2px} /* 16/12/2026: le tabelle larghe si scorrono anche da tastiera */

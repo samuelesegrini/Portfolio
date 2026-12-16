@@ -98,6 +98,15 @@ function toast(msg, err) {
 const invioIme = e => e.isComposing || e.keyCode === 229;
 // 16/12/2026: i div con role="button" si attivano con Invio e con lo Spazio, come i pulsanti veri
 const tastoAttiva = e => (e.key === 'Enter' || e.key === ' ') && !invioIme(e);
+// 16/12/2026: le tabelle che scorrono di lato si raggiungono con Tab e si scorrono con le frecce
+const TBL_WRAP = Object.freeze({ class: 'tbl-wrap', tabindex: '0', role: 'region' });
+// il nome della regione è il titolo della sua scheda (o del riquadro "Mostra tabella"), così ogni tabella si distingue
+if (typeof MutationObserver === 'function' && document.body) new MutationObserver(() => {
+  document.querySelectorAll('.tbl-wrap[role="region"]:not([aria-label])').forEach((t, i) => {
+    const sc = t.closest('.card, .tessera, details, section'), tit = sc && sc.querySelector('.ct, .tessera__titolo, summary, h2, h3');
+    t.setAttribute('aria-label', 'Tabella' + (tit && tit.textContent.trim() ? ': ' + tit.textContent.trim() : ' ' + (i + 1)));
+  });
+}).observe(document.body, { childList: true, subtree: true });
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 /* ======================= MOVIMENTO (10/12/2026) =======================
@@ -4371,7 +4380,7 @@ function anCashFlow() {
           : ' · nessun giroconto su questo conto nell\'anno, quindi la variazione del conto coincide con il risparmio netto')),
         legenda([{ t: 'Entrate', col: 'var(--in)', bar: 1 }, { t: 'Uscite', col: 'var(--s2)', bar: 1 }, { t: 'Risparmio netto', col: 'var(--giallo)', dash: 1 }].concat(conGiro ? [{ t: 'Variazione del conto', col: 'var(--muted)', dash: 1 }] : [])),
         chartBox('anCf', true)),
-      card('', el('p', { class: 'ct' }, 'Mese per mese'), el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl' },
+      card('', el('p', { class: 'ct' }, 'Mese per mese'), el('div', TBL_WRAP, el('table', { class: 'tbl' },
         el('thead', null, el('tr', null, ['Mese', 'Entrate', 'Uscite', 'Risparmio', 'Giroconti', 'Variazione'].map(h => el('th', null, h)))),
         el('tbody', null, mesi.filter(k => M[k].e || M[k].u || M[k].gi || M[k].go).map(k => {
           const r = M[k], rs = r.e - r.u, g = r.gi - r.go;
@@ -4443,7 +4452,7 @@ function anSaldo() {
         el('div', { class: 'an-input' }, ctrl),
         diffReale === null ? null : el('p', { class: 'an-msg' }, Math.abs(diffReale) < 0.01 ? el('b', null, 'Torna al centesimo.') :
           [el('b', null, 'Differenza ' + signed(diffReale) + '. '), diffReale > 0 ? 'Il saldo calcolato è più alto: forse manca qualche uscita, oppure il saldo iniziale è troppo alto.' : 'Il saldo calcolato è più basso: forse manca qualche entrata, oppure il saldo iniziale è troppo basso.'])),
-      card('span2', el('p', { class: 'ct' }, 'Tutti i conti'), el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl' },
+      card('span2', el('p', { class: 'ct' }, 'Tutti i conti'), el('div', TBL_WRAP, el('table', { class: 'tbl' },
         el('thead', null, el('tr', null, ['Conto', 'Saldo iniziale', 'Movimenti', 'Saldo calcolato'].map(h => el('th', null, h)))),
         el('tbody', null, riepilogo.map(r => el('tr', null, el('td', null, r.c), el('td', null, eur(r.ini)), el('td', null, signed(r.mov)), el('td', null, el('b', null, eur(r.saldo))))),
           el('tr', null, el('td', null, el('b', null, 'Totale')), el('td', null, eur(riepilogo.reduce((t, r) => t + r.ini, 0))), el('td', null, signed(riepilogo.reduce((t, r) => t + r.mov, 0))),
@@ -4576,7 +4585,7 @@ function anCategoria() {
         el('p', { class: 'cs' }, (entrata ? 'Entrate' : 'Uscite') + ' · ' + np + ', con la media degli ultimi 3 mesi' + (anno ? ' e lo stesso mese dell\'anno prima' : '')),
         legenda([{ t: entrata ? 'Entrate del mese' : 'Uscite del mese', col: entrata ? 'var(--in)' : 'var(--s2)', bar: 1 }, { t: 'Media 3 mesi', col: 'var(--giallo)' }]
           .concat(anno ? [{ t: String(Number(per) - 1), col: 'var(--muto)', dash: 1 }] : [])), chartBox('anCat')),
-      card('', el('p', { class: 'ct' }, 'Confronto con l\'anno prima'), el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl' },
+      card('', el('p', { class: 'ct' }, 'Confronto con l\'anno prima'), el('div', TBL_WRAP, el('table', { class: 'tbl' },
         el('thead', null, el('tr', null, ['Mese', 'Importo', 'Anno prima', 'Differenza'].map(h => el('th', null, h)))),
         el('tbody', null, mesi.toReversed().map(k => { const a = v(k), b = v(k - 12);
           return el('tr', null, el('td', null, MESI_LUNGHI[k % 12] + ' ' + Math.floor(k / 12)), el('td', null, eur(a)), el('td', null, eur(b)), el('td', null, (a || b) ? signed(a - b) : '—')); }))))))
@@ -4626,7 +4635,7 @@ function anYoY() {
     el('div', { class: 'an-grid' },
       card('', el('p', { class: 'ct' }, nome + ' cumulate dall\'inizio dell\'anno'), el('p', { class: 'cs' }, yA + ' contro ' + yB + ' · ' + notaEscluse()),
         legenda([{ t: String(yA), col: 'var(--verde)' }, { t: String(yB), col: 'var(--muto)', dash: 1 }]), chartBox('anYoy', true)),
-      card('', el('p', { class: 'ct' }, 'Mese per mese'), el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl' },
+      card('', el('p', { class: 'ct' }, 'Mese per mese'), el('div', TBL_WRAP, el('table', { class: 'tbl' },
         el('thead', null, el('tr', null, ['Mese', String(yA), String(yB), 'Differenza'].map(h => el('th', null, h)))),
         el('tbody', null, MESI_LUNGHI.map((nm, i) => { const a = i <= mFine ? cA[i] - (cA[i - 1] || 0) : null, b = cB[i] - (cB[i - 1] || 0);
           return el('tr', null, el('td', null, nm), el('td', null, a === null ? '—' : eur(a)), el('td', null, eur(b)), el('td', null, a === null ? '—' : signed(a - b))); }))))))
@@ -4810,7 +4819,7 @@ function an730() {
         voci.length ? el('div', { class: 'chips' }, voci.map(f => chip(f + ' · ' + eur0(tot[f]), det.has(f), () => cambia(f)))) : el('div', { class: 'note' }, 'Nessuna uscita nel ' + y + '.')),
       card('', el('p', { class: 'ct' }, 'Operazioni incluse'),
         sel730.length ? [
-          el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl' },
+          el('div', TBL_WRAP, el('table', { class: 'tbl' },
             el('thead', null, el('tr', null, el('th', null, 'Data'), el('th', null, 'Sottocategoria'), el('th', null, 'Descrizione'), el('th', { class: 'num' }, 'Importo'))),
             el('tbody', null, sel730.map(o => el('tr', null, el('td', null, fmtD(o.d)), el('td', null, o.fig), el('td', null, o.desc || ''), el('td', { class: 'num' }, eur(-o.imp)))))))
         ] : el('div', { class: 'note' }, 'Nessuna operazione scelta.'))),
@@ -4871,13 +4880,13 @@ function anProiezione() {
           el('div', { class: 'd' }, fmtD(o.d) + ' · ' + o.pad + ' › ' + o.fig + ' · ' + o.conto))) : el('div', { class: 'note' }, 'Nessuna uscita questo mese.')),
       card('', el('p', { class: 'ct' }, 'Dati della previsione: mesi usati per la media'),
         el('p', { class: 'cs' }, 'Per ogni mese: quanto avevi speso entro il giorno ' + oggi.g + ' e in tutto il mese. La stima aggiunge allo speso di oggi la differenza media (' + eur0(Math.max(0, mediaFine - mediaOggi)) + ').'),
-        prec.length ? el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl' },
+        prec.length ? el('div', TBL_WRAP, el('table', { class: 'tbl' },
           el('thead', null, el('tr', null, ['Mese', 'Entro il ' + oggi.g, 'Tutto il mese', 'Resto del mese'].map(h => el('th', null, h)))),
           el('tbody', null, prec.map((k, i) => { const c = curve[i], a = c[oggi.g - 1], b = c[giorniMese - 1];
               return el('tr', null, el('td', null, MESI_LUNGHI[k % 12] + ' ' + Math.floor(k / 12)), el('td', null, eur(a)), el('td', null, eur(b)), el('td', null, eur(b - a))); }),
             el('tr', null, el('td', null, el('b', null, 'Media')), el('td', null, el('b', null, eur(mediaOggi))), el('td', null, el('b', null, eur(mediaFine))), el('td', null, el('b', null, eur(mediaFine - mediaOggi)))))))
           : el('div', { class: 'note' }, 'Nessun mese precedente: la stima usa il ritmo di spesa di questo mese.')),
-      card('span2', el('p', { class: 'ct' }, 'Giorno per giorno'), el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl' },
+      card('span2', el('p', { class: 'ct' }, 'Giorno per giorno'), el('div', TBL_WRAP, el('table', { class: 'tbl' },
         el('thead', null, el('tr', null, ['Giorno', 'Speso nel giorno', 'Reale cumulato', 'Stima cumulata', 'Media cumulata'].map(h => el('th', null, h)))),
         el('tbody', null, Array.from({ length: giorniMese }, (_, i) => el('tr', { style: i === oggi.g - 1 ? 'font-weight:700' : '' },
           el('td', null, (i + 1) + (i === oggi.g - 1 ? ' (oggi)' : '')),
@@ -5050,7 +5059,7 @@ function renderRend() {
           el('div', { class: 'voce__testi' }, el('div', { class: 'voce__titolo' }, t.nome),
             el('div', { class: 'voce__sotto' }, t.qta.toLocaleString('it-IT', { maximumFractionDigits: 4 }) + ' quote' + (t.pmc ? ' · medio ' + eur(t.pmc) : '') + (t.prezzo ? ' · ora ' + eur(t.prezzo) : '') + (t.live ? '' : ' (storicizzato)'))),
           el('div', { class: 'voce__valore' }, eur0(t.valore), el('div', { class: 'rend-g ' + (t.guadagno >= 0 ? 't-verde' : 't-arancio') }, signed(t.guadagno).replace(/,\d+/, '') + ' · ' + fmtP(t.perc)))))),
-        el('details', { class: 'rend-tabella' }, el('summary', null, 'Mostra tabella'), el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl' },
+        el('details', { class: 'rend-tabella' }, el('summary', null, 'Mostra tabella'), el('div', TBL_WRAP, el('table', { class: 'tbl' },
         el('thead', null, el('tr', null, ['Titolo', 'Quantità', 'Prezzo medio', 'Prezzo', 'Valore', 'Guadagno', '%', 'Annuo', 'Peso'].map(h => el('th', null, h)))),
         el('tbody', null, C.titoli.map(t => el('tr', null,
           el('td', null, el('b', null, t.nome), el('div', { class: 'hint' }, t.simbolo + (t.qta > 1e-9 ? '' : ' · venduto'))),

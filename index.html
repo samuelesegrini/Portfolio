@@ -23,10 +23,10 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <!-- 16/12/2026: il font arriva insieme al CSS invece che dopo: niente salto del testo quando cambia carattere -->
 <link rel="preload" href="vendor/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=42">
+<link rel="stylesheet" href="styles.css?v=43">
 <!-- 09/12/2026: design system "scuro caldo" (ds/) e il suo adattamento alle viste esistenti -->
 <link rel="stylesheet" href="ds/ds.css?v=5">
-<link rel="stylesheet" href="ds/app.css?v=41">
+<link rel="stylesheet" href="ds/app.css?v=42">
 <link rel="stylesheet" href="ds/moto.css?v=3">
 <link rel="stylesheet" href="ds/palette.css?v=2">
 </head>
@@ -342,7 +342,7 @@
       <div class="card" style="margin-top:12px">
         <div class="legend" id="cmpLegend"></div>
         <div id="cmpBars" class="bars"></div>
-        <details style="margin-top:12px"><summary>Mostra tabella</summary><div class="tbl-wrap" id="cmpTable"></div></details>
+        <details style="margin-top:12px"><summary>Mostra tabella</summary><div class="tbl-wrap" id="cmpTable" tabindex="0" role="region" aria-label="Tabella del confronto"></div></details>
       </div>
     </section>
 
@@ -418,12 +418,12 @@
         <div class="card">
           <p class="ct">Per mese</p>
           <p class="cs">Uscite e entrate di giroconto: la differenza dovrebbe essere zero</p>
-          <div class="tbl-wrap" id="gcMesi"></div>
+          <div class="tbl-wrap" id="gcMesi" tabindex="0" role="region" aria-label="Tabella dei giroconti per mese"></div>
         </div>
         <div class="card">
           <p class="ct">Per conto</p>
           <p class="cs">Quanto è uscito ed entrato con i giroconti su ogni conto</p>
-          <div class="tbl-wrap" id="gcConti"></div>
+          <div class="tbl-wrap" id="gcConti" tabindex="0" role="region" aria-label="Tabella dei giroconti per conto"></div>
         </div>
         <div class="card span2">
           <p class="ct">Giroconti abbinati</p>
@@ -535,6 +535,6 @@
 <script src="vendor/supabase.umd.min.js"></script>
 <script src="backend-supabase.js?v=18"></script>
 <script src="onboarding.js?v=1"></script>
-<script src="app.js?v=92"></script>
+<script src="app.js?v=93"></script>
 </body>
 </html>

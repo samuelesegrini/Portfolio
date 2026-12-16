@@ -554,7 +554,7 @@ body.bloccata #app,body.bloccata #setup,body.bloccata #drawer{visibility:hidden}
 .sb-forza{display:flex;gap:4px}.sb-forza i{flex:1;height:5px;border-radius:3px;background:var(--line,#3d3a36)}
 .sb-forza[data-f="1"] i:nth-child(-n+1),.sb-forza[data-f="2"] i:nth-child(-n+2),.sb-forza[data-f="3"] i{background:#7FBA4E}
 .sb-codice{text-align:center;font-size:26px!important;font-weight:800;letter-spacing:8px}
-.sb-link{background:none;border:0;padding:0;font:inherit;color:#7FBA4E;font-weight:600;cursor:pointer;text-decoration:underline}
+.sb-link{background:none;border:0;padding:0;font:inherit;color:color-mix(in oklab,var(--verde,#7FBA4E) 72%,var(--testo,currentColor));font-weight:600;cursor:pointer;text-decoration:underline}
 .sb-link.muto{color:var(--muted,#9a958d);align-self:center;min-height:44px}
 .sb-due{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sb-due-link{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
