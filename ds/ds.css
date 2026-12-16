@@ -8,13 +8,13 @@
 :root,[data-tema="scuro"],[data-theme="dark"]{
   color-scheme:dark;
   --fondo:#262522;--tessera:#312F2C;--bordo:#1C1B19;--incavo:#1E1D1B;--traccia:#45423D;--spento:#5A5650;
-  --testo:#F4F3F0;--muto:#A8A39B;--muto-2:#8C877F;--nota:#D6D2CA;--fonte:#7A756D;--su-chiaro:#262522;
+  --testo:#F4F3F0;--muto:#A8A39B;--muto-2:#8C877F;--nota:#D6D2CA;--fonte:#9C9790;--su-chiaro:#262522;
   --verde:#7FBA4E;--verde-bordo:#5C8F33;--verde-inchiostro:#1E2A14;--verde-tenue:#3D5229;--verde-testo:#A9DB7E;
   --giallo:#F2C14E;--giallo-scuro:#C99A2E;--giallo-inchiostro:#2A2208;--giallo-tenue:#4A3E1E;--giallo-testo:#F2C14E;
   --arancio:#E8833A;--arancio-scuro:#B5621F;--arancio-inchiostro:#2A1608;--arancio-tenue:#4A3020;--arancio-testo:#F3A86B;
   --rosso:#E25B4A;--rosso-scuro:#A83A2C;--rosso-tenue:#4A2622;--rosso-testo:#F3A08F;
   --blu:#5AA6E8;--blu-bordo:#3A78B8;--blu-inchiostro:#0E2236;--blu-tenue:#1F3A52;--blu-testo:#5AA6E8;
-  --teal:#26A88A;--teal-scuro:#1B7D66;--teal-tenue:#1B3D35;--teal-testo:#26A88A;
+  --teal:#26A88A;--teal-scuro:#1B7D66;--teal-tenue:#1B3D35;--teal-testo:#29B796;
   --viola:#A78BFA;--viola-bordo:#6E55C2;--viola-inchiostro:#1E1640;--viola-chiaro:#C4B0FF;
   /* dentro le icone: i "buchi" e i dettagli chiari */
   --ico-buco:#262522;--ico-dettaglio:#F4F3F0;--ico-solo:#F4F3F0;
@@ -22,14 +22,15 @@
   --arancio-chiaro:#F3A86B;--rosso-chiaro:#F3A08F;--ico-scuro:#1E1D1B;--pomello:#F4F3F0;--schede-fondo:#1E1D1B;--schede-ombra:none;--avviso-tasto:#262522;--avviso-tasto-testo:#F2C14E;--avatar-testo:#262522;
 }
 /* ---------- Token: tema chiaro ---------- */
+/* 16/12/2026: testi grigi e colorati un po' più scuri per arrivare al contrasto 4,5:1 (WCAG AA) su fondo, incavo e tessere */
 [data-tema="chiaro"],[data-theme="light"]{
   color-scheme:light;
   --fondo:#F7F5F0;--tessera:#FFFFFF;--bordo:#E2DDD3;--incavo:#F1EEE8;--traccia:#E8E3DA;--spento:#BDB6AA;
-  --testo:#2A2824;--muto:#7A746B;--muto-2:#8F897F;--nota:#4A463F;--fonte:#8F897F;--su-chiaro:#2A2824;
-  --verde:#5E9E34;--verde-bordo:#467A24;--verde-inchiostro:#FFFFFF;--verde-tenue:#E3EFD6;--verde-testo:#4E8A28;
-  --giallo:#E8A92A;--giallo-scuro:#B07F14;--giallo-inchiostro:#3A2E08;--giallo-tenue:#FBEFCF;--giallo-testo:#A87A10;
-  --arancio:#DE6C1E;--arancio-scuro:#A9520F;--arancio-inchiostro:#FFFFFF;--arancio-tenue:#FBE3D2;--arancio-testo:#C9601A;
-  --rosso:#D8432F;--rosso-scuro:#A83A2C;--rosso-tenue:#FADBD5;--rosso-testo:#C8442F;
+  --testo:#2A2824;--muto:#6F6A61;--muto-2:#8F897F;--nota:#4A463F;--fonte:#6F6A61;--su-chiaro:#2A2824;
+  --verde:#5E9E34;--verde-bordo:#467A24;--verde-inchiostro:#FFFFFF;--verde-tenue:#E3EFD6;--verde-testo:#427422;
+  --giallo:#E8A92A;--giallo-scuro:#B07F14;--giallo-inchiostro:#3A2E08;--giallo-tenue:#FBEFCF;--giallo-testo:#8A640D;
+  --arancio:#DE6C1E;--arancio-scuro:#A9520F;--arancio-inchiostro:#FFFFFF;--arancio-tenue:#FBE3D2;--arancio-testo:#A95116;
+  --rosso:#D8432F;--rosso-scuro:#A83A2C;--rosso-tenue:#FADBD5;--rosso-testo:#AF3C29;
   --blu:#3586D1;--blu-bordo:#2A6CB0;--blu-inchiostro:#FFFFFF;--blu-tenue:#DCEAF7;--blu-testo:#2A6CB0;
   --teal:#1A937A;--teal-scuro:#14735F;--teal-tenue:#D5EEE7;--teal-testo:#14735F;
   --viola:#8463EA;--viola-bordo:#6A4CD0;--viola-inchiostro:#FFFFFF;--viola-chiaro:#A58BF5;
@@ -41,11 +42,11 @@
   :root:not([data-tema="scuro"]):not([data-theme="dark"]){
     color-scheme:light;
     --fondo:#F7F5F0;--tessera:#FFFFFF;--bordo:#E2DDD3;--incavo:#F1EEE8;--traccia:#E8E3DA;--spento:#BDB6AA;
-    --testo:#2A2824;--muto:#7A746B;--muto-2:#8F897F;--nota:#4A463F;--fonte:#8F897F;--su-chiaro:#2A2824;
-    --verde:#5E9E34;--verde-bordo:#467A24;--verde-inchiostro:#FFFFFF;--verde-tenue:#E3EFD6;--verde-testo:#4E8A28;
-    --giallo:#E8A92A;--giallo-scuro:#B07F14;--giallo-inchiostro:#3A2E08;--giallo-tenue:#FBEFCF;--giallo-testo:#A87A10;
-    --arancio:#DE6C1E;--arancio-scuro:#A9520F;--arancio-inchiostro:#FFFFFF;--arancio-tenue:#FBE3D2;--arancio-testo:#C9601A;
-    --rosso:#D8432F;--rosso-scuro:#A83A2C;--rosso-tenue:#FADBD5;--rosso-testo:#C8442F;
+    --testo:#2A2824;--muto:#6F6A61;--muto-2:#8F897F;--nota:#4A463F;--fonte:#6F6A61;--su-chiaro:#2A2824;
+    --verde:#5E9E34;--verde-bordo:#467A24;--verde-inchiostro:#FFFFFF;--verde-tenue:#E3EFD6;--verde-testo:#427422;
+    --giallo:#E8A92A;--giallo-scuro:#B07F14;--giallo-inchiostro:#3A2E08;--giallo-tenue:#FBEFCF;--giallo-testo:#8A640D;
+    --arancio:#DE6C1E;--arancio-scuro:#A9520F;--arancio-inchiostro:#FFFFFF;--arancio-tenue:#FBE3D2;--arancio-testo:#A95116;
+    --rosso:#D8432F;--rosso-scuro:#A83A2C;--rosso-tenue:#FADBD5;--rosso-testo:#AF3C29;
     --blu:#3586D1;--blu-bordo:#2A6CB0;--blu-inchiostro:#FFFFFF;--blu-tenue:#DCEAF7;--blu-testo:#2A6CB0;
     --teal:#1A937A;--teal-scuro:#14735F;--teal-tenue:#D5EEE7;--teal-testo:#14735F;
     --viola:#8463EA;--viola-bordo:#6A4CD0;--viola-inchiostro:#FFFFFF;--viola-chiaro:#A58BF5;
@@ -97,7 +98,7 @@
 .tessera__titolo{font-size:16px;font-weight:900}
 .tessera__sotto{font-size:12px;font-weight:600;color:var(--muto);margin-top:2px}
 .tessera__corpo{margin-top:10px}
-.collegamento{font-size:12.5px;font-weight:800;color:var(--verde)}
+.collegamento{font-size:12.5px;font-weight:800;color:color-mix(in oklab,var(--verde) 72%,var(--testo))} /* 16/12/2026: il colore della palette, un po' più scuro (o più chiaro nel tema scuro) per leggersi bene */
 .riga-link{display:flex;align-items:center;gap:12px}
 .riga-link__testi{flex:1;min-width:0}
 .riga-link__titolo{font-size:15px;font-weight:900}

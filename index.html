@@ -21,10 +21,12 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<!-- 16/12/2026: il font arriva insieme al CSS invece che dopo: niente salto del testo quando cambia carattere -->
+<link rel="preload" href="vendor/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css?v=41">
 <!-- 09/12/2026: design system "scuro caldo" (ds/) e il suo adattamento alle viste esistenti -->
-<link rel="stylesheet" href="ds/ds.css?v=2">
-<link rel="stylesheet" href="ds/app.css?v=38">
+<link rel="stylesheet" href="ds/ds.css?v=3">
+<link rel="stylesheet" href="ds/app.css?v=39">
 <link rel="stylesheet" href="ds/moto.css?v=3">
 <link rel="stylesheet" href="ds/palette.css?v=1">
 </head>
@@ -327,8 +329,8 @@
       <div class="card">
         <div class="l">Periodi</div>
         <div class="grid two" style="gap:10px">
-          <div class="row"><span class="sw" style="background:var(--s1)"></span><b style="width:18px">A</b><select id="aY" class="sel"></select><select id="aM" class="sel"></select></div>
-          <div class="row"><span class="sw" style="background:var(--cmpB)"></span><b style="width:18px">B</b><select id="bY" class="sel"></select><select id="bM" class="sel"></select></div>
+          <div class="row"><span class="sw" style="background:var(--s1)"></span><b style="width:18px">A</b><select id="aY" class="sel" aria-label="Anno del periodo A"></select><select id="aM" class="sel" aria-label="Mese del periodo A"></select></div>
+          <div class="row"><span class="sw" style="background:var(--cmpB)"></span><b style="width:18px">B</b><select id="bY" class="sel" aria-label="Anno del periodo B"></select><select id="bM" class="sel" aria-label="Mese del periodo B"></select></div>
         </div>
         <div class="chips" style="margin-top:12px" id="cmpPresets"></div>
         <div class="filters" style="margin:12px 0 0">
@@ -523,6 +525,7 @@
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<p id="movAiuto" class="hidden">Invio per modificare, Canc per eliminare</p>
 <!-- 16/12/2026: <dialog> nativo: tiene il fuoco dentro, Esc e il tasto Indietro lo chiudono, il resto della pagina non si raggiunge -->
 <dialog id="preferiti" class="preferiti" aria-labelledby="preferitiTitolo"><div id="preferitiFondo" class="preferiti__fondo"></div><div id="preferitiLista" class="preferiti__lista"></div></dialog>
 <div id="avviso" class="avviso hidden" role="status"><span id="avvisoTesto" class="avviso__testo"></span><button type="button" id="avvisoAzione">Annulla</button></div>
@@ -532,6 +535,6 @@
 <script src="vendor/supabase.umd.min.js"></script>
 <script src="backend-supabase.js?v=18"></script>
 <script src="onboarding.js?v=1"></script>
-<script src="app.js?v=89"></script>
+<script src="app.js?v=90"></script>
 </body>
 </html>

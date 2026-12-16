@@ -39,7 +39,7 @@ body.in-home .top{display:none}
 .seg{background:var(--incavo);border:0;border-radius:16px}
 .seg button.on{background:var(--verde);color:var(--verde-inchiostro);box-shadow:0 3px 0 var(--verde-bordo);font-weight:900}
 .f{background:var(--incavo);border:0;border-radius:12px;font-weight:700}
-.link{text-decoration:none;color:var(--verde);font-weight:800}
+.link{text-decoration:none;color:color-mix(in oklab,var(--verde) 72%,var(--testo));font-weight:800}
 #v-ins.mode-out :is(#freq,#padri,#figli,#conti,#catSugg) .chip.on{background:var(--arancio-tenue);border-color:var(--arancio);color:var(--testo)}
 #v-ins.mode-in :is(#freq,#padri,#figli,#conti,#catSugg) .chip.on{background:var(--verde-tenue);border-color:var(--verde);color:var(--testo)}
 .frase .tk{box-shadow:none;background:var(--incavo)}
@@ -513,7 +513,7 @@ body.senza-barra{padding-bottom:0}
 .rend-titoli .voce__valore{text-align:right}
 .rend-g{font-size:11px;font-weight:700;margin-top:2px}
 .rend-tabella{margin-top:10px}
-.rend-tabella summary{cursor:pointer;font-weight:700;color:var(--verde);font-size:13px;padding:6px 0}
+.rend-tabella summary{cursor:pointer;font-weight:700;color:color-mix(in oklab,var(--verde) 72%,var(--testo));font-size:13px;padding:6px 0}
 .fill.teal{background:var(--teal)}
 /* 10/12/2026: accesso e collegamento a tutta pagina: niente spazio per la barra laterale né per la barra in basso, niente scorrimento */
 body:has(#setup:not(.hidden)),body:has(#lock:not(.hidden)){padding:0!important}

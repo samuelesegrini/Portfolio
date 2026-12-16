@@ -1320,7 +1320,7 @@ function renderHome() {
   const cerca = el('button', { type: 'button', class: 'tasto-tondo', 'aria-label': 'Cerca', onclick: () => { go('mov'); setTimeout(() => { const q = $('movQ'); if (q) q.focus(); }, 50); } },
     svgIco('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'));
   const parti = [el('div', { class: 'intestazione' }, avatar,
-    el('div', { class: 'intestazione__testi' }, el('div', { class: 'etichetta' }, giorno[0].toUpperCase() + giorno.slice(1)), el('div', { style: 'font-size:20px;font-weight:900' }, nome ? 'Ciao ' + nome : 'Le tue finanze')), cerca)];
+    el('div', { class: 'intestazione__testi' }, el('div', { class: 'etichetta' }, giorno[0].toUpperCase() + giorno.slice(1)), el('h1', { style: 'font-size:20px;font-weight:900;margin:0' }, nome ? 'Ciao ' + nome : 'Le tue finanze')), cerca)];
   if (!S.stats) { parti.push(sagome(3)); fill(box, parti); return; }
 
   // il mese in corso: speso finora, stima a fine mese e media (dalle operazioni, se già caricate)
@@ -1558,7 +1558,7 @@ function renderMovimenti() {
 }
 
 function rigaMovimento(r) {
-  const voce = el('div', { class: 'voce', tabindex: '0', role: 'button', 'aria-label': (r.desc || r.cat) + ', ' + eur(r.importo) + '. Invio per modificare, Canc per eliminare' },
+  const voce = el('div', { class: 'voce', tabindex: '0', role: 'button', 'aria-describedby': 'movAiuto' }, // 16/12/2026: il nome è il testo che si vede, i tasti sono la descrizione
     el('span', { class: 'icona-tessera icona-tessera--piccola' }, icoCategoria(r.cat, r.padre, r.desc)),
     el('div', { class: 'voce__testi' }, el('div', { class: 'voce__titolo' }, r.desc || r.cat || '(senza descrizione)'),
       el('div', { class: 'voce__sotto' }, [r.cat, r.conto].filter(Boolean).join(' · '), r.attesa ? [' · ', el('span', { class: 'pillola pillola--giallo' }, 'in attesa')] : null)),
